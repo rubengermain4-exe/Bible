@@ -515,3 +515,34 @@ a.rhythm-card:hover { transform: translateY(-2px); border-color: var(--line-stro
   .bible-reading-stage:fullscreen { padding: 10px; }
   .bible-reading-stage:fullscreen .bible-reader-toolbar { gap: 8px; }
 }
+
+
+/* Scrollbar dorée — Bible by Clover */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #c9a34a #15191f;
+}
+
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+*::-webkit-scrollbar-track {
+  background: #15191f;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: linear-gradient(
+    180deg,
+    #f4d77c 0%,
+    #c9a34a 50%,
+    #98702c 100%
+  );
+  border-radius: 20px;
+  border: 2px solid #15191f;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #f4d77c;
+}
