@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   ArrowRight, BookOpen, Bookmark, CalendarDays, Check, Copy,
-  ChevronRight, CircleHelp, Clock3, Flame, Heart, Layers3, LockKeyhole,
-  Moon, Search, ShieldCheck, Sparkles, Sun, Trophy, UserRound, Users,
+  ChevronRight, ChevronDown, CircleHelp, Clock3, Flame, Heart, Layers3, LockKeyhole,
+  Moon, Search, ShieldCheck, Sparkles, Sun, Trophy, UserRound, Users, X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -156,19 +156,69 @@ export function FavoritesPage() {
 export function ReadPage() {
   const [bookId, setBookId] = useState('GEN');
   const [chapterNumber, setChapterNumber] = useState(1);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerTab, setPickerTab] = useState<'books' | 'chapters'>('books');
+  const [bookQuery, setBookQuery] = useState('');
+  const pickerRef = useRef<HTMLDivElement>(null);
   const selectedMeta = BIBLE_BOOKS.find((book) => book.id === bookId) ?? BIBLE_BOOKS[0]!;
   const selectedChapter = VERSES.filter((verse) => verse.book === selectedMeta.name && verse.reference.startsWith(`${selectedMeta.name === 'Psaumes' ? 'Psaume' : selectedMeta.name} ${chapterNumber}:`));
+  const filteredBooks = BIBLE_BOOKS.filter((book) => book.name.toLocaleLowerCase('fr').includes(bookQuery.trim().toLocaleLowerCase('fr')));
+
+  useEffect(() => {
+    if (!pickerOpen) return;
+    function handlePointerDown(event: MouseEvent) {
+      if (pickerRef.current && !pickerRef.current.contains(event.target as Node)) setPickerOpen(false);
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setPickerOpen(false);
+    }
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [pickerOpen]);
 
   function chooseBook(id: string) {
     setBookId(id);
     setChapterNumber(1);
+    setPickerTab('chapters');
+    setBookQuery('');
+  }
+
+  function chooseChapter(chapter: number) {
+    setChapterNumber(chapter);
+    setPickerOpen(false);
   }
 
   return <div className="page-content">
     <PageHeading eyebrow="LECTURE" title="Lire la Bible" description="Parcourez les livres, choisissez un chapitre et retrouvez chaque verset." />
     <div className="bible-reader-toolbar">
-      <label><span>Livre biblique</span><select value={bookId} onChange={(event) => chooseBook(event.target.value)}>{['Ancien Testament', 'Nouveau Testament'].map((testament) => <optgroup label={testament} key={testament}>{BIBLE_BOOKS.filter((book) => book.testament === testament).map((book) => <option value={book.id} key={book.id}>{book.name}</option>)}</optgroup>)}</select></label>
-      <label><span>Chapitre</span><select value={chapterNumber} onChange={(event) => setChapterNumber(Number(event.target.value))}>{Array.from({ length: selectedMeta.chapters }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}</option>)}</select></label>
+      <div className="bible-picker-anchor" ref={pickerRef}>
+        <button type="button" className={`bible-picker-trigger${pickerOpen ? ' is-open' : ''}`} onClick={() => setPickerOpen((open) => !open)} aria-expanded={pickerOpen} aria-haspopup="dialog">
+          <span className="bible-picker-trigger-icon"><BookOpen size={18} /></span>
+          <span className="bible-picker-trigger-copy"><small>LIRE UN PASSAGE</small><strong>{selectedMeta.name} <span>·</span> Chapitre {chapterNumber}</strong></span>
+          <ChevronDown size={17} className="bible-picker-chevron" />
+        </button>
+        {pickerOpen && <div className="bible-picker-popover" role="dialog" aria-label="Choisir un livre et un chapitre">
+          <div className="bible-picker-popover-head"><div><span className="eyebrow">NAVIGATION BIBLIQUE</span><h3>Où souhaitez-vous lire ?</h3></div><button type="button" className="icon-button" onClick={() => setPickerOpen(false)} aria-label="Fermer"><X size={17} /></button></div>
+          <div className="bible-picker-tabs" role="tablist" aria-label="Type de sélection">
+            <button type="button" role="tab" aria-selected={pickerTab === 'books'} className={pickerTab === 'books' ? 'active' : ''} onClick={() => setPickerTab('books')}>Livres</button>
+            <button type="button" role="tab" aria-selected={pickerTab === 'chapters'} className={pickerTab === 'chapters' ? 'active' : ''} onClick={() => setPickerTab('chapters')}>Chapitres <span>{selectedMeta.name}</span></button>
+          </div>
+          {pickerTab === 'books' ? <div className="bible-picker-books-panel">
+            <label className="bible-picker-search"><Search size={16} /><input autoFocus type="search" value={bookQuery} onChange={(event) => setBookQuery(event.target.value)} placeholder="Rechercher un livre…" /></label>
+            {['Ancien Testament', 'Nouveau Testament'].map((testament) => {
+              const books = filteredBooks.filter((book) => book.testament === testament);
+              if (!books.length) return null;
+              return <section className="bible-picker-testament" key={testament}><div className="bible-picker-section-title">{testament}<span>{books.length} livres</span></div><div className="bible-picker-book-grid">{books.map((book) => <button type="button" key={book.id} className={book.id === bookId ? 'selected' : ''} onClick={() => chooseBook(book.id)}>{book.name}{book.id === bookId && <Check size={14} />}</button>)}</div></section>;
+            })}
+            {!filteredBooks.length && <p className="bible-picker-empty">Aucun livre trouvé.</p>}
+          </div> : <div className="bible-picker-chapters-panel"><div className="bible-picker-current-book"><span className="eyebrow">{selectedMeta.testament.toUpperCase()}</span><strong>{selectedMeta.name}</strong><button type="button" onClick={() => setPickerTab('books')}>Changer de livre</button></div><p>Sélectionnez un chapitre</p><div className="bible-picker-chapter-grid">{Array.from({ length: selectedMeta.chapters }, (_, index) => index + 1).map((chapter) => <button type="button" key={chapter} className={chapter === chapterNumber ? 'selected' : ''} onClick={() => chooseChapter(chapter)}>{chapter}</button>)}</div></div>}
+          <div className="bible-picker-footer"><span>Louis Segond 1910</span><span>66 livres · 1 189 chapitres</span></div>
+        </div>}
+      </div>
       <span className="bible-translation-label">Louis Segond 1910</span>
     </div>
     <div className="bible-reader-card">
@@ -178,6 +228,7 @@ export function ReadPage() {
     </div>
   </div>;
 }
+
 export function PlansPage() {
   return <ModulePage icon={CalendarDays} eyebrow="ACCOMPAGNEMENT" title="Plans de lecture" description="Les parcours et leur suivi quotidien ne sont pas encore activés. Aucun plan fictif n’est affiché." />;
 }
