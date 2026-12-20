@@ -170,6 +170,8 @@ export function ReadPage() {
   const [pickerTab, setPickerTab] = useState<'books' | 'chapters'>('books');
   const [bookQuery, setBookQuery] = useState('');
   const [selectedVerseId, setSelectedVerseId] = useState<string | null>(null);
+  const [verseMenu, setVerseMenu] = useState<{ x: number; y: number; verseId: string } | null>(null);
+  const verseMenuRef = useRef<HTMLDivElement>(null);
   const [highlights, setHighlights] = useState(() => readStudyData().highlights);
   const [completedChapters, setCompletedChapters] = useState(() => readStudyData().completedChapters);
   const [readerFontSize, setReaderFontSize] = useState(17);
@@ -179,7 +181,23 @@ export function ReadPage() {
   const selectedChapter = VERSES.filter((verse) => verse.book === selectedMeta.name && verse.reference.startsWith(`${selectedMeta.name === 'Psaumes' ? 'Psaume' : selectedMeta.name} ${chapterNumber}:`));
   const filteredBooks = BIBLE_BOOKS.filter((book) => book.name.toLocaleLowerCase('fr').includes(bookQuery.trim().toLocaleLowerCase('fr')));
 
-  useEffect(() => { setSelectedVerseId(null); }, [bookId, chapterNumber]);
+  useEffect(() => { setSelectedVerseId(null); setVerseMenu(null); }, [bookId, chapterNumber]);
+
+  useEffect(() => {
+    if (!verseMenu) return;
+    const closeOnOutside = (event: PointerEvent) => {
+      if (verseMenuRef.current && !verseMenuRef.current.contains(event.target as Node)) setVerseMenu(null);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setVerseMenu(null);
+    };
+    document.addEventListener('pointerdown', closeOnOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [verseMenu]);
 
   useEffect(() => {
     let active = true;
@@ -314,19 +332,37 @@ export function ReadPage() {
     </div>
     <div className="bible-reader-card">
       <div className="bible-reader-heading"><span className="eyebrow">{selectedMeta.testament.toUpperCase()}</span><h2>{selectedMeta.name}</h2><p>Chapitre {chapterNumber}</p></div>
-      <div className="study-toolbar" aria-label="Outils d’étude">
-        <span>{selectedVerseId ? `Verset sélectionné : ${VERSES.find(v => v.id === selectedVerseId)?.reference || ''}` : 'Sélectionnez un verset pour l’étudier'}</span>
-        <div className="study-toolbar-actions">
-          <button type="button" className="button button-secondary" disabled={!selectedVerseId} onClick={() => { const verse = VERSES.find(v => v.id === selectedVerseId); if (!verse) return; const text = window.prompt(`Ajouter une note pour ${verse.reference} :`); if (text?.trim()) { saveStudyNote(verse, text); window.alert('Note enregistrée.'); } }}><Pencil size={15}/> Note</button>
-          <button type="button" className="button button-secondary" disabled={!selectedVerseId} onClick={() => { if (selectedVerseId) toggleFavorite(selectedVerseId); }}><Bookmark size={14} /> {selectedVerseId && hasFavorite(selectedVerseId) ? 'Retirer favori' : 'Favori'}</button>
-          <button type="button" className="button button-secondary" disabled={!selectedVerseId} onClick={() => { const verse = VERSES.find(v => v.id === selectedVerseId); if (verse) void navigator.clipboard?.writeText(`« ${verse.text} » — ${verse.reference} (${verse.translation})`); }}><Copy size={14}/> Copier</button>
-          <div className="reader-font-controls"><button type="button" aria-label="Réduire le texte" onClick={() => setReaderFontSize(v => Math.max(14, v - 1))}>A−</button><button type="button" aria-label="Agrandir le texte" onClick={() => setReaderFontSize(v => Math.min(24, v + 1))}>A+</button></div>
-          {(['gold', 'blue', 'green', 'rose'] as HighlightColor[]).map(color => <button key={color} type="button" className={`highlight-choice highlight-choice-${color}`} disabled={!selectedVerseId} aria-label={`Surligner en ${color}`} title={`Surligner en ${color}`} onClick={() => { if (!selectedVerseId) return; setHighlights(setVerseHighlight(selectedVerseId, color)); }} />)}
-          <button type="button" className="button button-secondary" disabled={!selectedVerseId || !highlights[selectedVerseId]} onClick={() => { if (!selectedVerseId) return; setHighlights(setVerseHighlight(selectedVerseId, null)); }}><Highlighter size={15}/> Retirer</button>
-          <button type="button" className="button button-secondary" onClick={() => { const key = `${bookId}:${chapterNumber}`; const next = markChapterRead(bookId, chapterNumber, !completedChapters.includes(key)); setCompletedChapters(next); }}>{completedChapters.includes(`${bookId}:${chapterNumber}`) ? 'Chapitre lu ✓' : 'Marquer comme lu'}</button>
-        </div>
-      </div>
-      {selectedChapter.length ? <div className="bible-verses" style={{ fontSize: `${readerFontSize}px` }}>{selectedChapter.map((verse) => <button type="button" style={{ fontSize: `${readerFontSize}px` }} className={`bible-verse${selectedVerseId === verse.id ? ' is-selected' : ''}${highlights[verse.id] ? ` highlight-${highlights[verse.id]}` : ''}`} key={verse.id} onClick={() => setSelectedVerseId(verse.id)} aria-pressed={selectedVerseId === verse.id}><sup>{verse.reference.split(':').at(-1)}</sup>{verse.text}{readStudyData().notes.some(n => n.verseId === verse.id) && <span className="verse-note-indicator" title="Note associée">✎</span>}</button>)}</div> : <div className="bible-import-notice"><BookOpen size={23} /><h3>Chapitre introuvable</h3><p>Ce chapitre n’a pas été trouvé dans le corpus Louis Segond 1910 intégré.</p></div>}
+      {verseMenu && (() => {
+        const verse = VERSES.find(item => item.id === verseMenu.verseId);
+        if (!verse) return null;
+        const menuWidth = 264;
+        const menuHeight = 390;
+        const x = Math.max(8, Math.min(verseMenu.x, window.innerWidth - menuWidth - 8));
+        const y = Math.max(8, Math.min(verseMenu.y, window.innerHeight - menuHeight - 8));
+        return <div
+          ref={verseMenuRef}
+          className="verse-context-menu"
+          role="menu"
+          aria-label={`Actions pour ${verse.reference}`}
+          style={{ left: x, top: y }}
+          onContextMenu={event => event.preventDefault()}
+        >
+          <div className="verse-context-menu-heading"><span>{verse.reference}</span><button type="button" aria-label="Fermer le menu" onClick={() => setVerseMenu(null)}><X size={15}/></button></div>
+          <button type="button" role="menuitem" onClick={() => { const text = window.prompt(`Ajouter une note pour ${verse.reference} :`); if (text?.trim()) saveStudyNote(verse, text); setVerseMenu(null); }}><Pencil size={15}/> Ajouter une note</button>
+          <button type="button" role="menuitem" onClick={() => { toggleFavorite(verse.id); setVerseMenu(null); }}><Bookmark size={15}/> {hasFavorite(verse.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'}</button>
+          <button type="button" role="menuitem" onClick={() => { void navigator.clipboard?.writeText(`« ${verse.text} » — ${verse.reference} (${verse.translation})`); setVerseMenu(null); }}><Copy size={15}/> Copier le verset</button>
+          <div className="verse-context-menu-divider"/>
+          <div className="verse-context-menu-label">Taille du texte</div>
+          <div className="verse-context-menu-font"><button type="button" onClick={() => setReaderFontSize(value => Math.max(14, value - 1))}>A−</button><span>{readerFontSize}px</span><button type="button" onClick={() => setReaderFontSize(value => Math.min(24, value + 1))}>A+</button></div>
+          <div className="verse-context-menu-divider"/>
+          <div className="verse-context-menu-label">Surligner le verset</div>
+          <div className="verse-context-menu-colors">{(['gold', 'blue', 'green', 'rose'] as HighlightColor[]).map(color => <button key={color} type="button" className={`highlight-choice highlight-choice-${color}`} aria-label={`Surligner en ${color}`} title={`Surligner en ${color}`} onClick={() => { setHighlights(setVerseHighlight(verse.id, color)); setVerseMenu(null); }}/>)}</div>
+          <button type="button" role="menuitem" disabled={!highlights[verse.id]} onClick={() => { setHighlights(setVerseHighlight(verse.id, null)); setVerseMenu(null); }}><Highlighter size={15}/> Retirer le surlignage</button>
+          <div className="verse-context-menu-divider"/>
+          <button type="button" role="menuitem" onClick={() => { const key = `${bookId}:${chapterNumber}`; const next = markChapterRead(bookId, chapterNumber, !completedChapters.includes(key)); setCompletedChapters(next); setVerseMenu(null); }}>{completedChapters.includes(`${bookId}:${chapterNumber}`) ? <Check size={15}/> : <BookOpen size={15}/>} {completedChapters.includes(`${bookId}:${chapterNumber}`) ? 'Chapitre déjà lu ✓' : 'Marquer le chapitre comme lu'}</button>
+        </div>;
+      })()}
+      {selectedChapter.length ? <div className="bible-verses" style={{ fontSize: `${readerFontSize}px` }}>{selectedChapter.map((verse) => <button type="button" style={{ fontSize: `${readerFontSize}px` }} className={`bible-verse${selectedVerseId === verse.id ? ' is-selected' : ''}${highlights[verse.id] ? ` highlight-${highlights[verse.id]}` : ''}`} key={verse.id} onClick={() => setSelectedVerseId(verse.id)} onContextMenu={event => { event.preventDefault(); setSelectedVerseId(verse.id); setVerseMenu({ x: event.clientX, y: event.clientY, verseId: verse.id }); }} aria-pressed={selectedVerseId === verse.id}><sup>{verse.reference.split(':').at(-1)}</sup>{verse.text}{readStudyData().notes.some(n => n.verseId === verse.id) && <span className="verse-note-indicator" title="Note associée">✎</span>}</button>)}</div> : <div className="bible-import-notice"><BookOpen size={23} /><h3>Chapitre introuvable</h3><p>Ce chapitre n’a pas été trouvé dans le corpus Louis Segond 1910 intégré.</p></div>}
       <div className="bible-chapter-navigation"><button type="button" className="button button-secondary" disabled={chapterNumber <= 1} onClick={() => setChapterNumber((value) => value - 1)}>Chapitre précédent</button><span>{chapterNumber} / {selectedMeta.chapters}</span><button type="button" className="button button-secondary" disabled={chapterNumber >= selectedMeta.chapters} onClick={() => setChapterNumber((value) => value + 1)}>Chapitre suivant</button></div>
     </div>
   </div>;
