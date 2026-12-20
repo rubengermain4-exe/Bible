@@ -170,28 +170,49 @@ export function ReadPage() {
 
   useEffect(() => {
     let active = true;
-    if (!user || !supabase) { skipPositionSave.current = false; setPositionReady(true); return; }
+
+    if (!user || !supabase) {
+      skipPositionSave.current = false;
+      setPositionReady(true);
+      return;
+    }
+
     skipPositionSave.current = true;
     setPositionReady(false);
-    void supabase.from('user_reading_progress').select('book_id, chapter_number').eq('user_id', user.id).maybeSingle()
-      .then(({ data, error }) => {
+
+    void (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('user_reading_progress')
+          .select('book_id, chapter_number')
+          .eq('user_id', user.id)
+          .maybeSingle();
+
         if (!active) return;
-        if (error) console.warn('Reading position could not be restored:', error.message);
+
+        if (error) {
+          console.warn('Reading position could not be restored:', error.message);
+        }
+
         if (data && BIBLE_BOOKS.some((book) => book.id === data.book_id)) {
           const meta = BIBLE_BOOKS.find((book) => book.id === data.book_id)!;
           setBookId(meta.id);
           setChapterNumber(Math.min(Math.max(1, data.chapter_number), meta.chapters));
         }
-        skipPositionSave.current = false;
-        setPositionReady(true);
-      })
-      .catch((error: unknown) => {
+      } catch (error) {
         if (!active) return;
         console.warn('Reading position restoration failed:', error);
-        skipPositionSave.current = false;
-        setPositionReady(true);
-      });
-    return () => { active = false; };
+      } finally {
+        if (active) {
+          skipPositionSave.current = false;
+          setPositionReady(true);
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
   }, [user?.id]);
 
   useEffect(() => {
