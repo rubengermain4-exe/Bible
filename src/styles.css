@@ -401,3 +401,8 @@ a.rhythm-card:hover { transform: translateY(-2px); border-color: var(--line-stro
 .bible-picker-empty { padding:18px 0; color:var(--muted); font-size:12px; text-align:center; }
 .bible-picker-footer { display:flex; justify-content:space-between; padding:10px 18px; border-top:1px solid var(--line); background:var(--surface-alt); color:var(--muted); font-size:10px; }
 @media(max-width:620px) { .bible-reader-toolbar { align-items:center; } .bible-picker-anchor { width:100%; } .bible-picker-trigger { width:100%; min-width:0; } .bible-picker-popover { width:min(560px,calc(100vw - 34px)); } .bible-picker-book-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .bible-picker-chapter-grid { grid-template-columns:repeat(6,minmax(0,1fr)); } .bible-picker-footer { gap:8px; font-size:9px; } }
+
+/* Google OAuth button */
+.button-google { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; margin: 18px 0 0; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 600; }
+.button-google:hover:not(:disabled) { border-color: var(--gold); background: var(--page); }
+.button-google:disabled { opacity: .65; cursor: wait; }

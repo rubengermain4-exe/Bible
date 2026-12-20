@@ -7,6 +7,7 @@ export type SavedPreferences = {
 
 const PREFERENCES_KEY = 'clover-bible-preferences-v1';
 const FAVORITES_KEY = 'clover-bible-favorites-v1';
+const accountFavoritesKey = (userId: string) => `clover-bible-favorites-v1:${userId}`;
 
 export function readPreferences(): SavedPreferences {
   const fallback: SavedPreferences = { theme: 'light', dailyGoalMinutes: 15 };
@@ -48,4 +49,20 @@ export function writeFavoriteIds(ids: string[]): void {
   } catch {
     // Les favoris restent affichés pendant cette session si le stockage est indisponible.
   }
+}
+
+export function readAccountFavoriteIds(userId: string): string[] {
+  try {
+    const raw = localStorage.getItem(accountFavoritesKey(userId));
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+  } catch { return []; }
+}
+
+export function writeAccountFavoriteIds(userId: string, ids: string[]): void {
+  try { localStorage.setItem(accountFavoritesKey(userId), JSON.stringify(ids)); } catch { /* Le cache local est facultatif. */ }
+}
+
+export function clearGuestFavoriteIds(): void {
+  try { localStorage.removeItem(FAVORITES_KEY); } catch { /* Le stockage local est facultatif. */ }
 }

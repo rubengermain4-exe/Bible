@@ -66,7 +66,7 @@ begin
   insert into public.profiles (id, display_name)
   values (
     new.id,
-    coalesce(nullif(new.raw_user_meta_data ->> 'display_name', ''), '')
+    coalesce(nullif(new.raw_user_meta_data ->> 'display_name', ''), nullif(new.raw_user_meta_data ->> 'full_name', ''), nullif(new.raw_user_meta_data ->> 'name', ''), '')
   )
   on conflict (id) do nothing;
   return new;
@@ -83,7 +83,7 @@ for each row execute procedure public.create_clover_profile_for_new_user();
 insert into public.profiles (id, display_name)
 select
   u.id,
-  coalesce(nullif(u.raw_user_meta_data ->> 'display_name', ''), '')
+  coalesce(nullif(u.raw_user_meta_data ->> 'display_name', ''), nullif(u.raw_user_meta_data ->> 'full_name', ''), nullif(u.raw_user_meta_data ->> 'name', ''), '')
 from auth.users u
 on conflict (id) do nothing;
 

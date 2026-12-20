@@ -7,13 +7,14 @@ import { useAuth } from '../contexts/AuthContext';
 type Mode = 'signin' | 'signup' | 'reset' | 'recovery';
 
 export function AuthPage() {
-  const { configured, user, recoveryMode, signIn, signUp, resetPassword, updatePassword, clearRecoveryMode } = useAuth();
+  const { configured, user, recoveryMode, signIn, signInWithGoogle, signUp, resetPassword, updatePassword, clearRecoveryMode } = useAuth();
   const [mode, setMode] = useState<Mode>(recoveryMode ? 'recovery' : 'signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
@@ -65,6 +66,19 @@ export function AuthPage() {
     }
   }
 
+  async function continueWithGoogle() {
+    setFeedback(null);
+    setGoogleBusy(true);
+    try {
+      const result = await signInWithGoogle();
+      if (result.error) setFeedback({ kind: 'error', text: result.error });
+    } catch (error) {
+      setFeedback({ kind: 'error', text: error instanceof Error ? error.message : 'La connexion Google a échoué. Réessayez.' });
+    } finally {
+      setGoogleBusy(false);
+    }
+  }
+
   if (user && mode !== 'recovery') return <div className="page-content auth-page"><div className="auth-card"><div className="auth-icon"><CheckCircle2 size={23} /></div><div className="eyebrow">SESSION ACTIVE</div><h1>Vous êtes connecté.</h1><p>Votre compte Supabase est actif pour cette session.</p><p className="auth-user-email">{user.email}</p><Link to="/profile" className="button button-primary">Mon profil <ArrowRight size={16} /></Link></div></div>;
 
   const title = mode === 'signup' ? 'Créer un compte'
@@ -87,6 +101,8 @@ export function AuthPage() {
         <button type="button" role="tab" aria-selected={mode === 'signin'} className={mode === 'signin' ? 'selected' : ''} onClick={() => { setMode('signin'); setFeedback(null); }}>Connexion</button>
         <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'selected' : ''} onClick={() => { setMode('signup'); setFeedback(null); }}>Inscription</button>
       </div>}
+      {configured && (mode === 'signin' || mode === 'signup') && <button className="button button-google" type="button" onClick={() => void continueWithGoogle()} disabled={googleBusy || busy}>{googleBusy ? 'Redirection vers Google…' : <><GoogleMark /> Continuer avec Google</>}</button>}
+      {configured && (mode === 'signin' || mode === 'signup') && <div className="auth-divider"><span>ou avec votre e-mail</span></div>}
       <form className="auth-form" onSubmit={(event) => void submit(event)}>
         {mode === 'signup' && <label className="form-field"><span>Nom affiché</span><span className="input-wrap"><UserRound size={17} /><input autoComplete="name" value={displayName} onChange={(event) => setDisplayName(event.target.value)} required minLength={2} maxLength={60} placeholder="Votre nom" disabled={!configured} /></span></label>}
         {(mode === 'signin' || mode === 'signup' || mode === 'reset') && <label className="form-field"><span>Adresse e-mail</span><span className="input-wrap"><Mail size={17} /><input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required placeholder="vous@exemple.fr" disabled={!configured} /></span></label>}
@@ -102,4 +118,8 @@ export function AuthPage() {
       <p className="auth-privacy">Aucun compte n’est créé tant que vous n’avez pas soumis le formulaire.</p>
     </div>
   </div>;
+}
+
+function GoogleMark() {
+  return <svg aria-hidden="true" viewBox="0 0 48 48" width="17" height="17"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.75 7.18l7.73 6C44.43 37.94 46.98 31.75 46.98 24.55Z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.52 2.56 10.78l7.97-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.14 1.45-4.89 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"/></svg>;
 }

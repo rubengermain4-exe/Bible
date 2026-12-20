@@ -10,6 +10,7 @@ import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useFavorites } from '../contexts/FavoritesContext';
 import { usePreferences } from '../contexts/PreferencesContext';
+import { supabase } from '../lib/supabase';
 import { getVerseOfDay, searchVerses, VERSES } from '../data/verses';
 import type { Verse } from '../data/verses';
 import { BIBLE_BOOKS } from '../data/bibleBooks';
@@ -154,8 +155,11 @@ export function FavoritesPage() {
 }
 
 export function ReadPage() {
-  const [bookId, setBookId] = useState('GEN');
-  const [chapterNumber, setChapterNumber] = useState(1);
+  const { user } = useAuth();
+  const [bookId, setBookId] = useState(() => { try { return localStorage.getItem('clover-bible-last-book-v1') || 'GEN'; } catch { return 'GEN'; } });
+  const [chapterNumber, setChapterNumber] = useState(() => { try { const value = Number(localStorage.getItem('clover-bible-last-chapter-v1')); return Number.isInteger(value) && value > 0 ? value : 1; } catch { return 1; } });
+  const [positionReady, setPositionReady] = useState(false);
+  const skipPositionSave = useRef(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerTab, setPickerTab] = useState<'books' | 'chapters'>('books');
   const [bookQuery, setBookQuery] = useState('');
@@ -163,6 +167,44 @@ export function ReadPage() {
   const selectedMeta = BIBLE_BOOKS.find((book) => book.id === bookId) ?? BIBLE_BOOKS[0]!;
   const selectedChapter = VERSES.filter((verse) => verse.book === selectedMeta.name && verse.reference.startsWith(`${selectedMeta.name === 'Psaumes' ? 'Psaume' : selectedMeta.name} ${chapterNumber}:`));
   const filteredBooks = BIBLE_BOOKS.filter((book) => book.name.toLocaleLowerCase('fr').includes(bookQuery.trim().toLocaleLowerCase('fr')));
+
+  useEffect(() => {
+    let active = true;
+    if (!user || !supabase) { skipPositionSave.current = false; setPositionReady(true); return; }
+    skipPositionSave.current = true;
+    setPositionReady(false);
+    void supabase.from('user_reading_progress').select('book_id, chapter_number').eq('user_id', user.id).maybeSingle()
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) console.warn('Reading position could not be restored:', error.message);
+        if (data && BIBLE_BOOKS.some((book) => book.id === data.book_id)) {
+          const meta = BIBLE_BOOKS.find((book) => book.id === data.book_id)!;
+          setBookId(meta.id);
+          setChapterNumber(Math.min(Math.max(1, data.chapter_number), meta.chapters));
+        }
+        skipPositionSave.current = false;
+        setPositionReady(true);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        console.warn('Reading position restoration failed:', error);
+        skipPositionSave.current = false;
+        setPositionReady(true);
+      });
+    return () => { active = false; };
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!positionReady || skipPositionSave.current) return;
+    try {
+      localStorage.setItem('clover-bible-last-book-v1', bookId);
+      localStorage.setItem('clover-bible-last-chapter-v1', String(chapterNumber));
+    } catch { /* La lecture reste disponible sans stockage local. */ }
+    if (user && supabase) {
+      void supabase.from('user_reading_progress').upsert({ user_id: user.id, book_id: bookId, chapter_number: chapterNumber, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
+        .then(({ error }) => { if (error) console.warn('Reading position could not be synchronized:', error.message); });
+    }
+  }, [bookId, chapterNumber, positionReady, user?.id]);
 
   useEffect(() => {
     if (!pickerOpen) return;

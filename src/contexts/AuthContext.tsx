@@ -14,6 +14,7 @@ type AuthContextValue = {
   configured: boolean;
   recoveryMode: boolean;
   signIn: (email: string, password: string) => Promise<AuthResult>;
+  signInWithGoogle: () => Promise<AuthResult>;
   signUp: (email: string, password: string, displayName: string) => Promise<AuthResult>;
   resetPassword: (email: string) => Promise<AuthResult>;
   updatePassword: (password: string) => Promise<AuthResult>;
@@ -98,16 +99,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         if (data) {
-          setProfile(data as Profile);
+          const metadataName = String(activeUser.user_metadata?.display_name ?? activeUser.user_metadata?.full_name ?? activeUser.user_metadata?.name ?? '').trim();
+          const metadataAvatar = String(activeUser.user_metadata?.avatar_url ?? activeUser.user_metadata?.picture ?? '').trim();
+          if ((!data.display_name && metadataName) || (!data.avatar_url && metadataAvatar)) {
+            const { data: refreshed, error: refreshError } = await supabase.from('profiles')
+              .upsert({ id: activeUser.id, display_name: data.display_name || metadataName, avatar_url: data.avatar_url || metadataAvatar || null }, { onConflict: 'id' })
+              .select('id, display_name, avatar_url, updated_at')
+              .single();
+            if (!current) return;
+            if (refreshError) console.warn('Could not enrich Clover profile from provider metadata:', refreshError.message);
+            setProfile((refreshed ?? data) as Profile);
+          } else {
+            setProfile(data as Profile);
+          }
           setProfileLoading(false);
           return;
         }
 
         // Repair profiles for accounts created before the profile trigger was installed.
-        const fallbackName = String(activeUser.user_metadata?.display_name ?? '');
+        const fallbackName = String(activeUser.user_metadata?.display_name ?? activeUser.user_metadata?.full_name ?? activeUser.user_metadata?.name ?? '');
         const { data: created, error: createError } = await supabase
           .from('profiles')
-          .upsert({ id: activeUser.id, display_name: fallbackName }, { onConflict: 'id' })
+          .upsert({ id: activeUser.id, display_name: fallbackName, avatar_url: String(activeUser.user_metadata?.avatar_url ?? activeUser.user_metadata?.picture ?? '') || null }, { onConflict: 'id' })
           .select('id, display_name, avatar_url, updated_at')
           .single();
 
@@ -136,6 +149,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async signIn(email, password) {
       if (!supabase) return { error: 'Supabase n’est pas configuré.' };
       const { error } = await supabase.auth.signInWithPassword({ email, password });
+      return { error: error?.message ?? null };
+    },
+    async signInWithGoogle() {
+      if (!supabase) return { error: 'Supabase n’est pas configuré.' };
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/auth`,
+          queryParams: { prompt: 'select_account' },
+        },
+      });
       return { error: error?.message ?? null };
     },
     async signUp(email, password, displayName) {
