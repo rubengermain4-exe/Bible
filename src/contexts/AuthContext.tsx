@@ -51,16 +51,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     });
 
-    void supabase.auth.getSession().then(({ data, error }) => {
-      if (!mounted) return;
-      if (error) console.error('Supabase session could not be restored:', error.message);
-      setSession(data.session);
-      setLoading(false);
-    }).catch((error: unknown) => {
-      if (!mounted) return;
-      console.error('Supabase session restoration failed:', error);
-      setLoading(false);
-    });
+    void (async () => {
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (!mounted) return;
+        if (error) console.error('Supabase session could not be restored:', error.message);
+        setSession(data.session);
+      } catch (error: unknown) {
+        if (!mounted) return;
+        console.error('Supabase session restoration failed:', error);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
 
     return () => {
       mounted = false;

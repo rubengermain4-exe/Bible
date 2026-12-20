@@ -1,23 +1,19 @@
-# Bible by Clover — corrections applied
+# Revue et modifications
 
-## Corrections
+## Lecteur biblique
+- Catalogue de 66 livres (39 Ancien Testament, 27 Nouveau Testament) avec nombres de chapitres.
+- Interface de lecture avec sélection du livre et du chapitre, navigation précédent/suivant.
+- Format d'importation local des textes Louis Segond 1910 via fichiers USFM d'eBible.org.
+- Le lecteur ne présente aucun texte inventé : tant que le corpus USFM n'a pas été importé, il affiche une instruction explicite.
+- Voir `BIBLE_IMPORT.md` pour importer les versets complets.
 
-- Added a profile state to the authentication context and load it from `public.profiles` after session restoration.
-- Added a recovery-mode flow for Supabase password reset links, including confirmation and password update.
-- Changed profile saving to an upsert, refreshed the Supabase Auth display-name metadata, and exposed the saved profile name in the dashboard and sidebar.
-- Extended the profiles migration with an own-row insert policy and a backfill for accounts created before the profile trigger existed.
-- Updated the Supabase setup guide with the password recovery redirect requirements.
+## Correctifs compilation Cloudflare
+- Remplacement de la chaîne `PromiseLike.then(...).catch(...)` dans `AuthContext.tsx` par une fonction `async` avec `try/catch/finally`.
+- L'import `supabase` inutilisé signalé dans `Pages.tsx` n'est pas présent dans cette version.
+- Activation de `resolveJsonModule` pour charger le fichier de corpus généré.
 
-## Validation status
-
-- All TypeScript/TSX source files passed TypeScript transpilation parsing.
-- A full TypeScript typecheck, dependency installation, unit tests, and production build could not be completed because `node_modules` is absent and the package registry was unreachable in this environment.
-- Supabase authentication and database behavior still require a configured Supabase project and real end-to-end testing.
-
-## Required setup
-
-1. Copy `.env.example` to `.env.local`.
-2. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-3. Apply `supabase/migrations/202612200001_profiles_preferences.sql` in the Supabase SQL editor.
-4. Add the local and production `/auth` URLs to Supabase Auth redirect allow-list.
-5. Test sign-up, email confirmation, sign-in, profile update, password recovery, and sign-out.
+## Validation
+- Vérification syntaxique TypeScript/TSX : OK sur `AuthContext.tsx`, `Pages.tsx` et `bibleBooks.ts`.
+- `node --check scripts/import-usfm.mjs` : OK.
+- Le build complet `tsc -b && vite build` n'a pas été exécuté : les dépendances du projet ne sont pas installées dans cet environnement.
+- Important : le catalogue des livres et le lecteur sont intégrés, mais les 31 000+ versets ne sont pas encore embarqués. Il faut télécharger le corpus officiel USFM et lancer `pnpm bible:import` comme indiqué dans `BIBLE_IMPORT.md`.

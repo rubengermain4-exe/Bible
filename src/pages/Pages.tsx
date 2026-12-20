@@ -12,6 +12,7 @@ import { useFavorites } from '../contexts/FavoritesContext';
 import { usePreferences } from '../contexts/PreferencesContext';
 import { getVerseOfDay, searchVerses, VERSES } from '../data/verses';
 import type { Verse } from '../data/verses';
+import { BIBLE_BOOKS } from '../data/bibleBooks';
 
 function PageHeading({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) {
   return <div className="page-heading"><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div>;
@@ -135,9 +136,9 @@ export function SearchPage() {
   const [query, setQuery] = useState('');
   const results = useMemo(() => searchVerses(query), [query]);
   return <div className="page-content">
-    <PageHeading eyebrow="EXPLORER" title="Recherche" description="Retrouvez un passage parmi les extraits bibliques disponibles." />
+    <PageHeading eyebrow="EXPLORER" title="Recherche" description="Retrouvez un mot, une phrase ou une référence dans les 66 livres." />
     <label className="search-field"><Search size={19} /><span className="sr-only">Rechercher parmi les extraits disponibles</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Un mot, une référence…" autoComplete="off" /></label>
-    <div className="search-footnote">Recherche dans {VERSES.length} extraits Louis Segond 1910 inclus dans cette étape — pas dans la Bible complète.</div>
+    <div className="search-footnote">Recherche dans les {VERSES.length.toLocaleString('fr-FR')} versets de la Louis Segond 1910.</div>
     {query.trim() ? <div className="search-results"><div className="results-label">{results.length} résultat{results.length > 1 ? 's' : ''}</div>{results.length ? results.map((verse) => <VerseCard key={verse.id} verse={verse} compact />) : <div className="empty-state"><Search size={22} /><h3>Aucun extrait correspondant</h3><p>Essayez une référence ou un autre terme.</p></div>}</div> : <div className="search-hint"><span className="empty-icon"><BookOpen size={20} /></span><p>Par exemple : « paix », « Psaume 23 » ou « espérance ».</p></div>}
   </div>;
 }
@@ -153,7 +154,29 @@ export function FavoritesPage() {
 }
 
 export function ReadPage() {
-  return <ModulePage icon={BookOpen} eyebrow="LECTURE" title="Lire la Bible" description="Le lecteur de passages complets est prévu pour une prochaine étape du projet." />;
+  const [bookId, setBookId] = useState('GEN');
+  const [chapterNumber, setChapterNumber] = useState(1);
+  const selectedMeta = BIBLE_BOOKS.find((book) => book.id === bookId) ?? BIBLE_BOOKS[0]!;
+  const selectedChapter = VERSES.filter((verse) => verse.book === selectedMeta.name && verse.reference.startsWith(`${selectedMeta.name === 'Psaumes' ? 'Psaume' : selectedMeta.name} ${chapterNumber}:`));
+
+  function chooseBook(id: string) {
+    setBookId(id);
+    setChapterNumber(1);
+  }
+
+  return <div className="page-content">
+    <PageHeading eyebrow="LECTURE" title="Lire la Bible" description="Parcourez les livres, choisissez un chapitre et retrouvez chaque verset." />
+    <div className="bible-reader-toolbar">
+      <label><span>Livre biblique</span><select value={bookId} onChange={(event) => chooseBook(event.target.value)}>{['Ancien Testament', 'Nouveau Testament'].map((testament) => <optgroup label={testament} key={testament}>{BIBLE_BOOKS.filter((book) => book.testament === testament).map((book) => <option value={book.id} key={book.id}>{book.name}</option>)}</optgroup>)}</select></label>
+      <label><span>Chapitre</span><select value={chapterNumber} onChange={(event) => setChapterNumber(Number(event.target.value))}>{Array.from({ length: selectedMeta.chapters }, (_, index) => <option key={index + 1} value={index + 1}>{index + 1}</option>)}</select></label>
+      <span className="bible-translation-label">Louis Segond 1910</span>
+    </div>
+    <div className="bible-reader-card">
+      <div className="bible-reader-heading"><span className="eyebrow">{selectedMeta.testament.toUpperCase()}</span><h2>{selectedMeta.name}</h2><p>Chapitre {chapterNumber}</p></div>
+      {selectedChapter.length ? <div className="bible-verses">{selectedChapter.map((verse) => <p className="bible-verse" key={verse.id}><sup>{verse.reference.split(':').at(-1)}</sup>{verse.text}</p>)}</div> : <div className="bible-import-notice"><BookOpen size={23} /><h3>Chapitre introuvable</h3><p>Ce chapitre n’a pas été trouvé dans le corpus Louis Segond 1910 intégré.</p></div>}
+      <div className="bible-chapter-navigation"><button type="button" className="button button-secondary" disabled={chapterNumber <= 1} onClick={() => setChapterNumber((value) => value - 1)}>Chapitre précédent</button><span>{chapterNumber} / {selectedMeta.chapters}</span><button type="button" className="button button-secondary" disabled={chapterNumber >= selectedMeta.chapters} onClick={() => setChapterNumber((value) => value + 1)}>Chapitre suivant</button></div>
+    </div>
+  </div>;
 }
 export function PlansPage() {
   return <ModulePage icon={CalendarDays} eyebrow="ACCOMPAGNEMENT" title="Plans de lecture" description="Les parcours et leur suivi quotidien ne sont pas encore activés. Aucun plan fictif n’est affiché." />;
