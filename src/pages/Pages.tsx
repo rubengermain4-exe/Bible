@@ -118,7 +118,7 @@ export function DashboardPage() {
           <SectionTitle title="Plans de lecture" action={<Link className="text-link" to="/plans">Explorer <ArrowRight size={14} /></Link>} />
           <div className="empty-state compact-empty">
             <span className="empty-icon"><CalendarDays size={20} /></span>
-            <div><h3>Aucun plan en cours</h3><p>Les plans guidés seront proposés dans une prochaine étape.</p></div>
+            <div><h3>Choisissez votre prochain parcours</h3><p>Des lectures guidées vous attendent dans les plans de lecture.</p></div>
           </div>
         </section>
       </div>
@@ -404,8 +404,31 @@ export function ReadPage() {
   </div>;
 }
 
+type ReadingPlan = { id: string; title: string; description: string; duration: number; category: string; days: { title: string; reference: string; book: string; chapter: number }[] };
+const READING_PLANS: ReadingPlan[] = [
+  { id: 'creation-7', title: 'Les origines', description: 'Parcourez les premiers récits de la Genèse et les fondements de la foi.', duration: 7, category: 'Découverte', days: [
+    { title: 'La création', reference: 'Genèse 1', book: 'GEN', chapter: 1 }, { title: 'Le repos et le jardin', reference: 'Genèse 2', book: 'GEN', chapter: 2 }, { title: 'La chute', reference: 'Genèse 3', book: 'GEN', chapter: 3 }, { title: 'Caïn et Abel', reference: 'Genèse 4', book: 'GEN', chapter: 4 }, { title: 'Noé', reference: 'Genèse 6', book: 'GEN', chapter: 6 }, { title: 'L’alliance', reference: 'Genèse 9', book: 'GEN', chapter: 9 }, { title: 'La promesse', reference: 'Genèse 12', book: 'GEN', chapter: 12 },
+  ] },
+  { id: 'psaumes-7', title: '7 jours avec les Psaumes', description: 'Des textes de prière, de confiance et d’espérance pour chaque jour.', duration: 7, category: 'Méditation', days: [
+    { title: 'Le bonheur véritable', reference: 'Psaume 1', book: 'PSA', chapter: 1 }, { title: 'Le Seigneur, mon berger', reference: 'Psaume 23', book: 'PSA', chapter: 23 }, { title: 'La grandeur de Dieu', reference: 'Psaume 8', book: 'PSA', chapter: 8 }, { title: 'Un cœur pur', reference: 'Psaume 51', book: 'PSA', chapter: 51 }, { title: 'La confiance', reference: 'Psaume 27', book: 'PSA', chapter: 27 }, { title: 'La reconnaissance', reference: 'Psaume 103', book: 'PSA', chapter: 103 }, { title: 'La louange', reference: 'Psaume 150', book: 'PSA', chapter: 150 },
+  ] },
+  { id: 'jesus-14', title: 'Découvrir la vie de Jésus', description: 'Lisez une sélection de passages de l’Évangile selon Marc.', duration: 14, category: 'Évangile', days: [
+    { title: 'Le commencement', reference: 'Marc 1', book: 'MRK', chapter: 1 }, { title: 'L’appel des disciples', reference: 'Marc 2', book: 'MRK', chapter: 2 }, { title: 'Les enseignements', reference: 'Marc 3', book: 'MRK', chapter: 3 }, { title: 'La tempête apaisée', reference: 'Marc 4', book: 'MRK', chapter: 4 }, { title: 'La foi', reference: 'Marc 5', book: 'MRK', chapter: 5 }, { title: 'La compassion', reference: 'Marc 6', book: 'MRK', chapter: 6 }, { title: 'La confession de Pierre', reference: 'Marc 8', book: 'MRK', chapter: 8 }, { title: 'La transfiguration', reference: 'Marc 9', book: 'MRK', chapter: 9 }, { title: 'Le service', reference: 'Marc 10', book: 'MRK', chapter: 10 }, { title: 'L’entrée à Jérusalem', reference: 'Marc 11', book: 'MRK', chapter: 11 }, { title: 'Veiller', reference: 'Marc 13', book: 'MRK', chapter: 13 }, { title: 'Le dernier repas', reference: 'Marc 14', book: 'MRK', chapter: 14 }, { title: 'La crucifixion', reference: 'Marc 15', book: 'MRK', chapter: 15 }, { title: 'La résurrection', reference: 'Marc 16', book: 'MRK', chapter: 16 },
+  ] },
+];
+type PlanProgress = Record<string, { startedAt: string; completed: number[] }>;
+const PLAN_STORAGE_KEY = 'clover-bible-reading-plans-v1';
+function readPlanProgress(): PlanProgress { try { return JSON.parse(localStorage.getItem(PLAN_STORAGE_KEY) || '{}') as PlanProgress; } catch { return {}; } }
+function savePlanProgress(value: PlanProgress) { try { localStorage.setItem(PLAN_STORAGE_KEY, JSON.stringify(value)); } catch { /* stockage local indisponible */ } }
 export function PlansPage() {
-  return <ModulePage icon={CalendarDays} eyebrow="ACCOMPAGNEMENT" title="Plans de lecture" description="Les parcours et leur suivi quotidien ne sont pas encore activés. Aucun plan fictif n’est affiché." />;
+  const [progress, setProgress] = useState<PlanProgress>(readPlanProgress);
+  const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
+  const activePlan = selectedPlan ? READING_PLANS.find(plan => plan.id === selectedPlan) : null;
+  function updatePlan(planId: string, completed: number[]) { const next = { ...progress, [planId]: { startedAt: progress[planId]?.startedAt || new Date().toISOString(), completed } }; setProgress(next); savePlanProgress(next); }
+  function openDay(book: string, chapter: number) { try { localStorage.setItem('clover-bible-last-book-v1', book); localStorage.setItem('clover-bible-last-chapter-v1', String(chapter)); } catch { /* stockage local indisponible */ } window.location.href = '/read'; }
+  return <div className="page-content"><PageHeading eyebrow="ACCOMPAGNEMENT" title="Plans de lecture" description="Choisissez un parcours, avancez à votre rythme et cochez chaque lecture terminée." />
+    {activePlan ? <><button className="text-link plan-back" onClick={() => setSelectedPlan(null)}><ArrowRight size={14} className="plan-back-icon"/> Tous les plans</button><section className="settings-card plan-detail"><div className="plan-card-topline"><span className="plan-category">{activePlan.category}</span><span>{activePlan.duration} jours</span></div><h2>{activePlan.title}</h2><p>{activePlan.description}</p><div className="progress-track plan-progress"><span style={{ width: `${(progress[activePlan.id]?.completed.length || 0) / activePlan.days.length * 100}%` }}/></div><div className="plan-progress-label">{progress[activePlan.id]?.completed.length || 0} / {activePlan.days.length} lectures terminées</div><div className="plan-day-list">{activePlan.days.map((day, index) => { const done = progress[activePlan.id]?.completed.includes(index) || false; return <article className={`plan-day${done ? ' is-complete' : ''}`} key={`${activePlan.id}-${index}`}><button type="button" className="plan-day-check" aria-label={done ? 'Marquer comme non terminé' : 'Marquer comme terminé'} onClick={() => { const current = progress[activePlan.id]?.completed || []; updatePlan(activePlan.id, done ? current.filter(item => item !== index) : [...current, index]); }}>{done && <Check size={15}/>}</button><div className="plan-day-copy"><span>JOUR {index + 1}</span><strong>{day.title}</strong><small>{day.reference}</small></div><button type="button" className="button button-secondary plan-read-button" onClick={() => openDay(day.book, day.chapter)}>Lire <ArrowRight size={14}/></button></article>; })}</div>{progress[activePlan.id]?.completed.length === activePlan.days.length && <p className="plan-finished"><Check size={16}/> Vous avez terminé ce parcours.</p>}</section></> : <><div className="plans-intro"><span><Check size={15}/> Progression enregistrée sur cet appareil</span><span>{Object.values(progress).filter(item => item.completed.length).length} plan(s) commencé(s)</span></div><div className="reading-plan-grid">{READING_PLANS.map(plan => { const count = progress[plan.id]?.completed.length || 0; return <article className="reading-plan-card" key={plan.id}><div className="plan-card-topline"><span className="plan-category">{plan.category}</span><span>{plan.duration} jours</span></div><div className="plan-card-icon"><CalendarDays size={21}/></div><h2>{plan.title}</h2><p>{plan.description}</p><div className="progress-track"><span style={{ width: `${count / plan.days.length * 100}%` }}/></div><div className="plan-progress-label">{count} / {plan.days.length} lectures terminées</div><button type="button" className="button button-primary" onClick={() => setSelectedPlan(plan.id)}>{count ? 'Continuer le plan' : 'Commencer'} <ArrowRight size={15}/></button></article>; })}</div></>}
+  </div>;
 }
 export function NotesPage() {
   const [notes, setNotes] = useState<StudyNote[]>(() => readStudyData().notes);
@@ -441,6 +464,29 @@ function ModulePage({ icon: Icon, eyebrow, title, description }: { icon: LucideI
 }
 
 export function SettingsPage() {
+  const [updateStatus, setUpdateStatus] = useState('');
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [releaseUrl, setReleaseUrl] = useState('');
+  async function checkForUpdates() {
+    setCheckingUpdate(true); setUpdateStatus('Recherche de la dernière version…'); setReleaseUrl('');
+    try {
+      const response = await fetch('https://api.github.com/repos/rubengermain4-exe/Bible/releases?per_page=10', { headers: { Accept: 'application/vnd.github+json' } });
+      if (!response.ok) throw new Error(`GitHub a répondu ${response.status}.`);
+      const releases = await response.json() as { tag_name?: string; html_url?: string; assets?: { name: string; browser_download_url: string }[] }[];
+      const release = releases.find(item => item.assets?.some(asset => asset.name.toLowerCase().endsWith('.exe')));
+      const installer = release?.assets?.find(asset => asset.name.toLowerCase().endsWith('.exe'));
+      if (!release || !installer) { setUpdateStatus('Aucun installateur Windows n’est actuellement disponible dans les versions GitHub.'); return; }
+      const current = '0.1.0';
+      const assetVersion = installer.name.match(/(?:_|-|v)(\d+\.\d+\.\d+)/i)?.[1];
+      const releaseVersion = String(release.tag_name || '').replace(/^v/, '');
+      const latest = /^\d+\.\d+\.\d+$/.test(releaseVersion) ? releaseVersion : assetVersion;
+      if (latest && latest.localeCompare(current, undefined, { numeric: true, sensitivity: 'base' }) > 0) setUpdateStatus(`La version ${latest} est disponible. Téléchargez-la pour installer la mise à jour.`);
+      else if (latest === current) setUpdateStatus(`Vous utilisez la version ${current}, identique à celle de l’installateur publié.`);
+      else setUpdateStatus('Un installateur Windows est disponible. Ouvrez les téléchargements GitHub pour vérifier la version proposée.');
+      setReleaseUrl(installer.browser_download_url || release.html_url || 'https://github.com/rubengermain4-exe/Bible/releases');
+    } catch (error) { setUpdateStatus(error instanceof Error ? `Vérification impossible : ${error.message}` : 'Vérification impossible. Vérifiez votre connexion.'); }
+    finally { setCheckingUpdate(false); }
+  }
   const { theme, setTheme, dailyGoalMinutes, setDailyGoalMinutes, syncError } = usePreferences();
   const { user } = useAuth();
   return <div className="page-content">
@@ -457,7 +503,8 @@ export function SettingsPage() {
       <p className="settings-footnote"><Clock3 size={14} /> La progression sera calculée lorsque le lecteur sera disponible.</p>
       {syncError && <p className="inline-error" role="status">{syncError}</p>}
     </section>
-    <section className="settings-card account-settings"><div className="settings-heading"><span className="settings-icon"><ShieldCheck size={18} /></span><div><h2>Compte et confidentialité</h2><p>{user ? 'Votre session Supabase est active.' : 'Vous utilisez l’application sans compte.'}</p></div></div><Link to={user ? '/profile' : '/auth'} className="button button-secondary">{user ? 'Gérer mon profil' : 'Connexion et compte'} <ArrowRight size={15} /></Link></section>
+    <section className="settings-card"><div className="settings-heading"><span className="settings-icon"><ArrowRight size={18}/></span><div><h2>Mises à jour</h2><p>Recherchez une nouvelle version de Bible by Clover. Rien ne se télécharge sans votre action.</p></div></div><button type="button" className="button button-primary" onClick={() => void checkForUpdates()} disabled={checkingUpdate}>{checkingUpdate ? 'Vérification…' : 'Vérifier les mises à jour'} <ArrowRight size={15}/></button>{updateStatus && <p className="update-status" role="status">{updateStatus}</p>}{releaseUrl && <a className="button button-secondary update-download" href={releaseUrl} target="_blank" rel="noreferrer">Télécharger la mise à jour <ArrowRight size={14}/></a>}<p className="settings-footnote">La vérification contacte l’API publique des versions GitHub. L’installation reste manuelle.</p></section>
+    <section className="settings-card account-settings"><div className="settings-heading"><span className="settings-icon"><ShieldCheck size={18} /></span><div><h2>Compte et confidentialité</h2><p>{user ? 'Votre session Supabase est active.' : 'Vous utilisez l’application sans compte.'}</p></div></div><Link to={user ? '/profile' : '/auth'} className="button button-secondary">{user ? 'Gérer mon profil' : 'Connexion et compte'} <ArrowRight size={15} /></Link><a className="text-link privacy-settings-link" href="https://github.com/rubengermain4-exe/Bible/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">Consulter la politique de confidentialité <ArrowRight size={14}/></a></section>
   </div>;
 }
 

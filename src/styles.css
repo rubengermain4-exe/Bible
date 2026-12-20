@@ -546,3 +546,50 @@ a.rhythm-card:hover { transform: translateY(-2px); border-color: var(--line-stro
 *::-webkit-scrollbar-thumb:hover {
   background: #f4d77c;
 }
+
+/* Confidentiality reminder */
+.privacy-overlay { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; padding: 22px; background: rgba(8, 13, 17, .64); backdrop-filter: blur(7px); }
+.privacy-dialog { width: min(100%, 540px); max-height: min(88vh, 720px); overflow-y: auto; padding: 30px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: 0 28px 90px rgba(0,0,0,.28); }
+.privacy-dialog-icon { display: grid; width: 43px; height: 43px; margin-bottom: 17px; place-items: center; border-radius: 12px; background: var(--gold-soft); color: var(--gold); }
+.privacy-dialog h2 { margin: 8px 0 12px; font-family: Georgia, serif; font-size: 27px; font-weight: 500; }
+.privacy-dialog p { color: var(--ink-soft); font-size: 12px; line-height: 1.8; }
+.privacy-dialog .text-link { margin: 5px 0 18px; }
+.privacy-dismiss { width: 100%; }
+.privacy-dialog > small { display: block; margin-top: 12px; color: var(--muted); font-size: 10px; text-align: center; }
+.privacy-settings-link { margin-top: 12px; }
+.update-status { margin: 12px 0 0; color: var(--ink-soft); font-size: 12px; line-height: 1.6; }
+.update-download { margin-top: 12px; }
+.plans-intro { display: flex; justify-content: space-between; gap: 12px; margin: -8px 0 17px; color: var(--muted); font-size: 10px; }
+.plans-intro span:first-child { display: inline-flex; align-items: center; gap: 6px; color: var(--green); }
+.reading-plan-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.reading-plan-card { display: flex; min-height: 275px; flex-direction: column; padding: 19px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); }
+.plan-card-topline { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 10px; }
+.plan-category { padding: 4px 8px; border-radius: 20px; background: var(--gold-soft); color: var(--gold); font-size: 9px; font-weight: 700; }
+.plan-card-icon { display: grid; width: 39px; height: 39px; margin: 18px 0 10px; place-items: center; border-radius: 11px; background: var(--surface-alt); color: var(--gold); }
+.reading-plan-card h2, .plan-detail h2 { margin: 4px 0 7px; font-family: Georgia, serif; font-size: 19px; font-weight: 500; }
+.reading-plan-card p, .plan-detail > p { min-height: 58px; margin: 0 0 17px; color: var(--ink-soft); font-size: 11px; line-height: 1.7; }
+.reading-plan-card .progress-track { margin-top: auto; }
+.plan-progress-label { margin: 7px 0 14px; color: var(--muted); font-size: 10px; }
+.reading-plan-card .button { align-self: flex-start; margin-top: 3px; }
+.plan-back { margin: -10px 0 15px; }
+.plan-back-icon { transform: rotate(180deg); }
+.plan-detail { padding: 22px; }
+.plan-detail > p { min-height: 0; }
+.plan-progress { margin-top: 17px; }
+.plan-day-list { display: grid; }
+.plan-day { display: flex; align-items: center; gap: 13px; min-height: 73px; border-top: 1px solid var(--line); }
+.plan-day-check { display: grid; width: 25px; height: 25px; flex: 0 0 auto; place-items: center; border: 1px solid var(--line-strong); border-radius: 50%; background: transparent; color: var(--green); cursor: pointer; }
+.plan-day.is-complete .plan-day-check { border-color: var(--green); background: color-mix(in srgb, var(--green) 13%, transparent); }
+.plan-day-copy { display: grid; flex: 1; gap: 2px; }
+.plan-day-copy > span { color: var(--muted); font-size: 8px; font-weight: 750; letter-spacing: 1px; }
+.plan-day-copy strong { color: var(--ink); font-size: 12px; font-weight: 600; }
+.plan-day-copy small { color: var(--ink-soft); font-size: 10px; }
+.plan-day.is-complete .plan-day-copy strong { color: var(--muted); text-decoration: line-through; }
+.plan-read-button { min-height: 32px; padding: 0 10px; font-size: 10px; }
+.plan-finished { display: flex; align-items: center; gap: 7px; margin: 15px 0 0; color: var(--green); font-size: 12px; }
+@media (max-width: 900px) { .reading-plan-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .reading-plan-grid { grid-template-columns: 1fr; } .privacy-dialog { padding: 23px 20px; } .plans-intro { flex-direction: column; } .plan-day { gap: 9px; } }
+.privacy-full-text { max-height: 270px; overflow-y: auto; margin: 14px 0 12px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--page); }
+.privacy-full-text h3 { margin: 12px 0 4px; color: var(--ink); font-size: 11px; font-weight: 750; }
+.privacy-full-text h3:first-child { margin-top: 0; }
+.privacy-full-text p { margin: 0 0 9px; font-size: 10px; line-height: 1.65; }
