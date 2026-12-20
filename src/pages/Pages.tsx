@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import {
   ArrowRight, BookOpen, Bookmark, CalendarDays, Check, Copy,
   ChevronRight, ChevronDown, CircleHelp, Clock3, Flame, Heart, LockKeyhole,
-  Moon, Search, ShieldCheck, Sparkles, Sun, Trophy, UserRound, Users, X, Pencil, Highlighter, BarChart3, Trash2, NotebookPen,
+  Moon, Search, ShieldCheck, Sparkles, Sun, Trophy, UserRound, Users, X, Pencil, Highlighter, BarChart3, Trash2, NotebookPen, Maximize2, Minimize2,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -177,6 +177,8 @@ export function ReadPage() {
   const [readerFontSize, setReaderFontSize] = useState(17);
   const { has: hasFavorite, toggle: toggleFavorite } = useFavorites();
   const pickerRef = useRef<HTMLDivElement>(null);
+  const readingStageRef = useRef<HTMLDivElement>(null);
+  const [isReaderFullscreen, setIsReaderFullscreen] = useState(false);
   const selectedMeta = BIBLE_BOOKS.find((book) => book.id === bookId) ?? BIBLE_BOOKS[0]!;
   const selectedChapter = VERSES.filter((verse) => verse.book === selectedMeta.name && verse.reference.startsWith(`${selectedMeta.name === 'Psaumes' ? 'Psaume' : selectedMeta.name} ${chapterNumber}:`));
   const filteredBooks = BIBLE_BOOKS.filter((book) => book.name.toLocaleLowerCase('fr').includes(bookQuery.trim().toLocaleLowerCase('fr')));
@@ -289,6 +291,28 @@ export function ReadPage() {
     };
   }, [pickerOpen]);
 
+  useEffect(() => {
+    const syncFullscreenState = () => {
+      setIsReaderFullscreen(document.fullscreenElement === readingStageRef.current);
+    };
+    document.addEventListener('fullscreenchange', syncFullscreenState);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreenState);
+  }, []);
+
+  async function toggleReaderFullscreen() {
+    const stage = readingStageRef.current;
+    if (!stage) return;
+    try {
+      if (document.fullscreenElement === stage) {
+        await document.exitFullscreen();
+      } else {
+        await stage.requestFullscreen();
+      }
+    } catch (error) {
+      console.warn('Le plein écran n’est pas disponible dans cet environnement :', error);
+    }
+  }
+
   function chooseBook(id: string) {
     setBookId(id);
     setChapterNumber(1);
@@ -303,6 +327,7 @@ export function ReadPage() {
 
   return <div className="page-content">
     <PageHeading eyebrow="LECTURE" title="Lire la Bible" description="Parcourez les livres, choisissez un chapitre et retrouvez chaque verset." />
+    <div className="bible-reading-stage" ref={readingStageRef}>
     <div className="bible-reader-toolbar">
       <div className="bible-picker-anchor" ref={pickerRef}>
         <button type="button" className={`bible-picker-trigger${pickerOpen ? ' is-open' : ''}`} onClick={() => setPickerOpen((open) => !open)} aria-expanded={pickerOpen} aria-haspopup="dialog">
@@ -328,6 +353,16 @@ export function ReadPage() {
           <div className="bible-picker-footer"><span>Louis Segond 1910</span><span>66 livres · 1 189 chapitres</span></div>
         </div>}
       </div>
+      <button
+        type="button"
+        className="bible-fullscreen-button"
+        onClick={() => void toggleReaderFullscreen()}
+        aria-label={isReaderFullscreen ? 'Quitter le plein écran' : 'Lire en plein écran'}
+        title={isReaderFullscreen ? 'Quitter le plein écran (Échap)' : 'Lire en plein écran'}
+      >
+        {isReaderFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+        <span>{isReaderFullscreen ? 'Quitter' : 'Plein écran'}</span>
+      </button>
       <span className="bible-translation-label">Louis Segond 1910</span>
     </div>
     <div className="bible-reader-card">
@@ -364,6 +399,7 @@ export function ReadPage() {
       })()}
       {selectedChapter.length ? <div className="bible-verses" style={{ fontSize: `${readerFontSize}px` }}>{selectedChapter.map((verse) => <button type="button" style={{ fontSize: `${readerFontSize}px` }} className={`bible-verse${selectedVerseId === verse.id ? ' is-selected' : ''}${highlights[verse.id] ? ` highlight-${highlights[verse.id]}` : ''}`} key={verse.id} onClick={() => setSelectedVerseId(verse.id)} onContextMenu={event => { event.preventDefault(); setSelectedVerseId(verse.id); setVerseMenu({ x: event.clientX, y: event.clientY, verseId: verse.id }); }} aria-pressed={selectedVerseId === verse.id}><sup>{verse.reference.split(':').at(-1)}</sup>{verse.text}{readStudyData().notes.some(n => n.verseId === verse.id) && <span className="verse-note-indicator" title="Note associée">✎</span>}</button>)}</div> : <div className="bible-import-notice"><BookOpen size={23} /><h3>Chapitre introuvable</h3><p>Ce chapitre n’a pas été trouvé dans le corpus Louis Segond 1910 intégré.</p></div>}
       <div className="bible-chapter-navigation"><button type="button" className="button button-secondary" disabled={chapterNumber <= 1} onClick={() => setChapterNumber((value) => value - 1)}>Chapitre précédent</button><span>{chapterNumber} / {selectedMeta.chapters}</span><button type="button" className="button button-secondary" disabled={chapterNumber >= selectedMeta.chapters} onClick={() => setChapterNumber((value) => value + 1)}>Chapitre suivant</button></div>
+    </div>
     </div>
   </div>;
 }

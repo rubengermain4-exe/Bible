@@ -465,3 +465,53 @@ a.rhythm-card:hover { transform: translateY(-2px); border-color: var(--line-stro
 .reader-font-controls { display:inline-flex; overflow:hidden; border:1px solid var(--line-strong); border-radius:7px; }
 .reader-font-controls button { min-width:31px; height:30px; border:0; background:var(--page); color:var(--ink); cursor:pointer; font-size:11px; }
 .reader-font-controls button+button { border-left:1px solid var(--line); }
+
+
+/* Immersive fullscreen Bible reader */
+.bible-reading-stage { min-width: 0; }
+.bible-fullscreen-button {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color .18s, background .18s, color .18s;
+}
+.bible-fullscreen-button:hover {
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 9%, var(--surface));
+  color: var(--ink);
+}
+.bible-reading-stage:fullscreen {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  padding: clamp(16px, 3vw, 42px);
+  background: var(--page);
+  color: var(--ink);
+}
+.bible-reading-stage:fullscreen .bible-reader-toolbar,
+.bible-reading-stage:fullscreen .bible-reader-card {
+  width: min(1120px, 100%);
+  margin-right: auto;
+  margin-left: auto;
+}
+.bible-reading-stage:fullscreen .bible-reader-toolbar { margin-bottom: 18px; }
+.bible-reading-stage:fullscreen .bible-reader-card { min-height: calc(100vh - 150px); }
+.bible-reading-stage:fullscreen .bible-verses { padding: clamp(24px, 5vw, 64px); }
+.bible-reading-stage:fullscreen .bible-verse { line-height: 1.95; }
+@media(max-width:620px) {
+  .bible-fullscreen-button { flex: 1 1 auto; }
+  .bible-reading-stage:fullscreen { padding: 10px; }
+  .bible-reading-stage:fullscreen .bible-reader-toolbar { gap: 8px; }
+}
