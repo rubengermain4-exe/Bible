@@ -11,7 +11,6 @@ import { useAuth } from '../contexts/AuthContext';
 import { useFavorites } from '../contexts/FavoritesContext';
 import { usePreferences } from '../contexts/PreferencesContext';
 import { getVerseOfDay, searchVerses, VERSES } from '../data/verses';
-import { supabase } from '../lib/supabase';
 import type { Verse } from '../data/verses';
 
 function PageHeading({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) {

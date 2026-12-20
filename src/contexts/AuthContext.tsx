@@ -78,11 +78,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const activeUser = session.user;
     let current = true;
     setProfileLoading(true);
-    void supabase.from('profiles')
-      .select('id, display_name, avatar_url, updated_at')
-      .eq('id', activeUser.id)
-      .maybeSingle()
-      .then(async ({ data, error }) => {
+    void (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('id, display_name, avatar_url, updated_at')
+          .eq('id', activeUser.id)
+          .maybeSingle();
+
         if (!current) return;
         if (error) {
           console.error('Unable to load Clover profile:', error.message);
@@ -99,7 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         // Repair profiles for accounts created before the profile trigger was installed.
         const fallbackName = String(activeUser.user_metadata?.display_name ?? '');
-        const { data: created, error: createError } = await supabase!
+        const { data: created, error: createError } = await supabase
           .from('profiles')
           .upsert({ id: activeUser.id, display_name: fallbackName }, { onConflict: 'id' })
           .select('id, display_name, avatar_url, updated_at')
@@ -109,12 +112,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (createError) console.error('Unable to initialize Clover profile:', createError.message);
         setProfile(created ? created as Profile : null);
         setProfileLoading(false);
-      })
-      .catch((error: unknown) => {
+      } catch (error: unknown) {
         if (!current) return;
         console.error('Profile loading failed:', error);
         setProfileLoading(false);
-      });
+      }
+    })();
 
     return () => { current = false; };
   }, [session?.user?.id]);
