@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   BookOpen, Bookmark, Compass, Home, ListChecks, LogIn,
-  Menu, Moon, NotebookPen, Search, Settings, Sun, Trophy, UserRound, Users, X,
+  Menu, Moon, NotebookPen, Search, Settings, Sun, Trophy, UserRound, Users, X, BarChart3,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { usePreferences } from '../contexts/PreferencesContext';
@@ -14,6 +14,7 @@ const navigation = [
   { label: 'Plans de lecture', to: '/plans', icon: ListChecks },
   { label: 'Favoris', to: '/favorites', icon: Bookmark },
   { label: 'Notes', to: '/notes', icon: NotebookPen },
+  { label: 'Progression', to: '/stats', icon: BarChart3 },
   { label: 'Amis', to: '/friends', icon: Users },
   { label: 'Classement', to: '/leaderboard', icon: Trophy },
   { label: 'Profil', to: '/profile', icon: UserRound },

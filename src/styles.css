@@ -406,3 +406,53 @@ a.rhythm-card:hover { transform: translateY(-2px); border-color: var(--line-stro
 .button-google { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; margin: 18px 0 0; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 600; }
 .button-google:hover:not(:disabled) { border-color: var(--gold); background: var(--page); }
 .button-google:disabled { opacity: .65; cursor: wait; }
+
+/* Bible study tools, notes and reading statistics */
+.study-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 18px; border-bottom:1px solid var(--line); background:var(--surface-alt); color:var(--ink-soft); font-size:11px; }
+.study-toolbar-actions { display:flex; flex-wrap:wrap; gap:7px; }
+.study-toolbar .button { min-height:32px; padding:0 10px; font-size:11px; }
+.study-toolbar .button:disabled { opacity:.4; cursor:not-allowed; }
+.bible-verse { display:block; width:100%; padding:2px 7px; border:0; border-radius:5px; background:transparent; text-align:left; cursor:pointer; }
+.bible-verse:hover,.bible-verse.is-selected { background:color-mix(in srgb,var(--gold) 12%,transparent); }
+.bible-verse.highlight-gold { background:rgba(231,184,69,.25); }
+.bible-verse.highlight-blue { background:rgba(78,145,220,.19); }
+.bible-verse.highlight-green { background:rgba(75,165,115,.19); }
+.bible-verse.highlight-rose { background:rgba(205,105,125,.18); }
+.verse-note-indicator { margin-left:7px; color:var(--gold); font-family:system-ui,sans-serif; font-size:12px; }
+.study-note-list { display:grid; gap:12px; margin-top:20px; }
+.study-note-card { padding:18px; border:1px solid var(--line); border-radius:12px; background:var(--surface); box-shadow:var(--shadow); }
+.study-note-meta { display:flex; align-items:center; justify-content:space-between; gap:12px; color:var(--gold); font-size:12px; }
+.study-note-meta time { color:var(--muted); font-size:10px; }
+.study-note-card p { margin:12px 0; color:var(--ink); font-size:13px; line-height:1.75; white-space:pre-wrap; }
+.study-note-card textarea { width:100%; margin-top:12px; padding:12px; border:1px solid var(--line-strong); border-radius:8px; background:var(--page); color:var(--ink); font:inherit; resize:vertical; }
+.study-note-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:12px; }
+.study-note-actions .text-link { display:inline-flex; align-items:center; gap:5px; border:0; background:none; color:var(--gold); cursor:pointer; font:inherit; font-size:11px; }
+.study-note-actions .danger-link { color:#c66b6b; }
+.stats-overview { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:11px; margin:20px 0; }
+.stats-overview article,.stats-secondary article { display:flex; min-height:130px; flex-direction:column; gap:8px; padding:17px; border:1px solid var(--line); border-radius:12px; background:var(--surface); }
+.stats-overview article>span,.stats-secondary article>span { color:var(--ink-soft); font-size:11px; }
+.stats-overview article>strong,.stats-secondary article>strong { color:var(--ink); font-family:Georgia,serif; font-size:25px; font-weight:500; }
+.stats-overview article>small { color:var(--muted); font-size:10px; }
+.stats-overview .progress-track { height:5px; margin-top:auto; overflow:hidden; border-radius:8px; background:var(--line); }
+.stats-overview .progress-track span { display:block; height:100%; border-radius:8px; background:var(--gold); }
+.weekly-stats { margin-top:14px; }
+.week-bars { display:grid; grid-template-columns:repeat(7,1fr); gap:12px; height:170px; margin-top:18px; }
+.week-bars>div { display:flex; align-items:center; flex-direction:column; justify-content:flex-end; gap:5px; }
+.week-bar-track { display:flex; width:100%; height:115px; align-items:flex-end; overflow:hidden; border-radius:6px; background:var(--surface-alt); }
+.week-bar-track span { display:block; width:100%; min-height:3px; border-radius:6px 6px 0 0; background:var(--gold); }
+.week-bars strong { color:var(--ink-soft); font-size:10px; }
+.week-bars small { color:var(--muted); font-size:10px; text-transform:capitalize; }
+.stats-secondary { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px; }
+.stats-secondary article { min-height:115px; }
+.stats-secondary article a { display:inline-flex; align-items:center; gap:5px; margin-top:auto; color:var(--gold); font-size:11px; text-decoration:none; }
+@media(max-width:760px) { .stats-overview { grid-template-columns:1fr 1fr; } .study-toolbar { align-items:flex-start; flex-direction:column; } }
+@media(max-width:460px) { .stats-secondary { grid-template-columns:1fr; } .study-toolbar-actions { width:100%; } .study-toolbar .button { flex:1; } }
+.highlight-choice { width:25px; height:25px; border:2px solid var(--line-strong); border-radius:50%; cursor:pointer; }
+.highlight-choice:disabled { opacity:.35; cursor:not-allowed; }
+.highlight-choice-gold { background:#e7b845; }.highlight-choice-blue { background:#6e9fd5; }.highlight-choice-green { background:#70ae83; }.highlight-choice-rose { background:#d58a9a; }
+.highlight-choice { width:25px; height:25px; border:2px solid var(--line-strong); border-radius:50%; cursor:pointer; }
+.highlight-choice:disabled { opacity:.35; cursor:not-allowed; }
+.highlight-choice-gold { background:#e7b845; }.highlight-choice-blue { background:#6e9fd5; }.highlight-choice-green { background:#70ae83; }.highlight-choice-rose { background:#d58a9a; }
+.reader-font-controls { display:inline-flex; overflow:hidden; border:1px solid var(--line-strong); border-radius:7px; }
+.reader-font-controls button { min-width:31px; height:30px; border:0; background:var(--page); color:var(--ink); cursor:pointer; font-size:11px; }
+.reader-font-controls button+button { border-left:1px solid var(--line); }

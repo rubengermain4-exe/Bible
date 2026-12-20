@@ -12,6 +12,7 @@ import {
   SearchPage,
   SettingsPage,
   PlansPage,
+  StatsPage,
 } from './pages/Pages';
 
 export default function App() {
@@ -25,6 +26,7 @@ export default function App() {
           <Route path="plans" element={<PlansPage />} />
           <Route path="favorites" element={<FavoritesPage />} />
           <Route path="notes" element={<NotesPage />} />
+          <Route path="stats" element={<StatsPage />} />
           <Route path="friends" element={<FriendsPage />} />
           <Route path="leaderboard" element={<LeaderboardPage />} />
           <Route path="profile" element={<ProfilePage />} />

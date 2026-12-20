@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   ArrowRight, BookOpen, Bookmark, CalendarDays, Check, Copy,
-  ChevronRight, ChevronDown, CircleHelp, Clock3, Flame, Heart, Layers3, LockKeyhole,
-  Moon, Search, ShieldCheck, Sparkles, Sun, Trophy, UserRound, Users, X,
+  ChevronRight, ChevronDown, CircleHelp, Clock3, Flame, Heart, LockKeyhole,
+  Moon, Search, ShieldCheck, Sparkles, Sun, Trophy, UserRound, Users, X, Pencil, Highlighter, BarChart3, Trash2, NotebookPen,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -14,6 +14,8 @@ import { supabase } from '../lib/supabase';
 import { getVerseOfDay, searchVerses, VERSES } from '../data/verses';
 import type { Verse } from '../data/verses';
 import { BIBLE_BOOKS } from '../data/bibleBooks';
+import { deleteStudyNote, getStudyStats, markChapterRead, readStudyData, saveStudyNote, setVerseHighlight, updateStudyNote } from '../lib/study';
+import type { HighlightColor, StudyNote } from '../lib/study';
 
 function PageHeading({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) {
   return <div className="page-heading"><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div>;
@@ -63,6 +65,10 @@ export function DashboardPage() {
   const name = profile?.display_name || user?.user_metadata?.display_name;
   const favorites = ids.map((id) => VERSES.find((item) => item.id === id)).filter((item): item is Verse => Boolean(item)).slice(0, 2);
   const date = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+  const studyStats = getStudyStats();
+  const lastBookId = (() => { try { return localStorage.getItem('clover-bible-last-book-v1') || 'GEN'; } catch { return 'GEN'; } })();
+  const lastChapter = (() => { try { return Number(localStorage.getItem('clover-bible-last-chapter-v1')) || 1; } catch { return 1; } })();
+  const lastBook = BIBLE_BOOKS.find(book => book.id === lastBookId) || BIBLE_BOOKS[0]!;
 
   return (
     <motion.div className="dashboard-page" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
@@ -78,18 +84,18 @@ export function DashboardPage() {
       </section>
 
       <section className="dashboard-section" aria-labelledby="progress-heading">
-        <SectionTitle title="Votre rythme" action={<Link className="text-link" to="/settings">Définir mon objectif <ArrowRight size={14} /></Link>} />
+        <SectionTitle title="Votre rythme" action={<Link className="text-link" to="/stats">Voir mes statistiques <ArrowRight size={14} /></Link>} />
         <div className="rhythm-grid">
           <article className="rhythm-card rhythm-progress">
             <div className="rhythm-icon"><Clock3 size={17} /></div><div className="eyebrow">PROGRESSION DU JOUR</div>
-            <div className="rhythm-primary">— <span>min</span></div><p>Aucune session enregistrée</p>
-            <div className="progress-track" role="progressbar" aria-label="Progression de lecture quotidienne" aria-valuemin={0} aria-valuemax={dailyGoalMinutes} aria-valuenow={0}><span style={{ width: '0%' }} /></div>
-            <div className="progress-caption"><span>En attente du lecteur</span><span>Objectif : {dailyGoalMinutes} min</span></div>
+            <div className="rhythm-primary">{studyStats.todayMinutes} <span>min</span></div><p>Temps de lecture enregistré aujourd’hui</p>
+            <div className="progress-track" role="progressbar" aria-label="Progression de lecture quotidienne" aria-valuemin={0} aria-valuemax={dailyGoalMinutes} aria-valuenow={Math.min(dailyGoalMinutes, studyStats.todayMinutes)}><span style={{ width: `${Math.min(100, studyStats.todayMinutes / dailyGoalMinutes * 100)}%` }} /></div>
+            <div className="progress-caption"><span>{Math.min(100, Math.round(studyStats.todayMinutes / dailyGoalMinutes * 100))}% atteint</span><span>Objectif : {dailyGoalMinutes} min</span></div>
           </article>
           <article className="rhythm-card rhythm-streak">
             <div className="rhythm-icon"><Flame size={17} /></div><div className="eyebrow">SÉRIE DE LECTURE</div>
-            <div className="rhythm-primary">— <span>jour</span></div><p>Pas encore de série enregistrée</p>
-            <div className="quiet-note"><CircleHelp size={14} /> Calculée lorsque le lecteur sera disponible</div>
+            <div className="rhythm-primary">{studyStats.streak} <span>jour{studyStats.streak === 1 ? '' : 's'}</span></div><p>{studyStats.chaptersRead} chapitre(s) marqué(s) comme lu(s)</p>
+            <div className="quiet-note"><CircleHelp size={14} /> Série calculée à partir de vos jours de lecture</div>
           </article>
           <Link to="/settings" className="rhythm-card rhythm-goal">
             <div className="rhythm-icon"><CalendarDays size={17} /></div><div className="eyebrow">MON OBJECTIF</div>
@@ -104,8 +110,8 @@ export function DashboardPage() {
           <SectionTitle title="Reprendre ma lecture" />
           <div className="empty-state compact-empty">
             <span className="empty-icon"><BookOpen size={20} /></span>
-            <div><h3 id="resume-heading">Votre lecture commencera ici.</h3><p>Aucun passage n’a encore été enregistré. Le lecteur biblique arrive dans une prochaine étape.</p></div>
-            <Link to="/read" className="text-link">Découvrir <ArrowRight size={14} /></Link>
+            <div><h3 id="resume-heading">{lastBook.name}, chapitre {lastChapter}</h3><p>Reprenez au dernier passage consulté.</p></div>
+            <Link to="/read" className="text-link">Reprendre <ArrowRight size={14} /></Link>
           </div>
         </section>
         <section className="dashboard-section lower-panel" aria-labelledby="plans-heading">
@@ -163,10 +169,17 @@ export function ReadPage() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerTab, setPickerTab] = useState<'books' | 'chapters'>('books');
   const [bookQuery, setBookQuery] = useState('');
+  const [selectedVerseId, setSelectedVerseId] = useState<string | null>(null);
+  const [highlights, setHighlights] = useState(() => readStudyData().highlights);
+  const [completedChapters, setCompletedChapters] = useState(() => readStudyData().completedChapters);
+  const [readerFontSize, setReaderFontSize] = useState(17);
+  const { has: hasFavorite, toggle: toggleFavorite } = useFavorites();
   const pickerRef = useRef<HTMLDivElement>(null);
   const selectedMeta = BIBLE_BOOKS.find((book) => book.id === bookId) ?? BIBLE_BOOKS[0]!;
   const selectedChapter = VERSES.filter((verse) => verse.book === selectedMeta.name && verse.reference.startsWith(`${selectedMeta.name === 'Psaumes' ? 'Psaume' : selectedMeta.name} ${chapterNumber}:`));
   const filteredBooks = BIBLE_BOOKS.filter((book) => book.name.toLocaleLowerCase('fr').includes(bookQuery.trim().toLocaleLowerCase('fr')));
+
+  useEffect(() => { setSelectedVerseId(null); }, [bookId, chapterNumber]);
 
   useEffect(() => {
     let active = true;
@@ -228,6 +241,21 @@ export function ReadPage() {
   }, [bookId, chapterNumber, positionReady, user?.id]);
 
   useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      const today = new Date().toLocaleDateString('en-CA');
+      try {
+        const raw = localStorage.getItem('clover-bible-study-v1');
+        const data = raw ? JSON.parse(raw) : { notes: [], highlights: {}, minutesByDay: {}, completedChapters: [] };
+        data.minutesByDay = data.minutesByDay || {};
+        data.minutesByDay[today] = (data.minutesByDay[today] || 0) + 1;
+        localStorage.setItem('clover-bible-study-v1', JSON.stringify(data));
+      } catch { /* statistiques locales facultatives */ }
+    }, 60000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
     if (!pickerOpen) return;
     function handlePointerDown(event: MouseEvent) {
       if (pickerRef.current && !pickerRef.current.contains(event.target as Node)) setPickerOpen(false);
@@ -286,7 +314,19 @@ export function ReadPage() {
     </div>
     <div className="bible-reader-card">
       <div className="bible-reader-heading"><span className="eyebrow">{selectedMeta.testament.toUpperCase()}</span><h2>{selectedMeta.name}</h2><p>Chapitre {chapterNumber}</p></div>
-      {selectedChapter.length ? <div className="bible-verses">{selectedChapter.map((verse) => <p className="bible-verse" key={verse.id}><sup>{verse.reference.split(':').at(-1)}</sup>{verse.text}</p>)}</div> : <div className="bible-import-notice"><BookOpen size={23} /><h3>Chapitre introuvable</h3><p>Ce chapitre n’a pas été trouvé dans le corpus Louis Segond 1910 intégré.</p></div>}
+      <div className="study-toolbar" aria-label="Outils d’étude">
+        <span>{selectedVerseId ? `Verset sélectionné : ${VERSES.find(v => v.id === selectedVerseId)?.reference || ''}` : 'Sélectionnez un verset pour l’étudier'}</span>
+        <div className="study-toolbar-actions">
+          <button type="button" className="button button-secondary" disabled={!selectedVerseId} onClick={() => { const verse = VERSES.find(v => v.id === selectedVerseId); if (!verse) return; const text = window.prompt(`Ajouter une note pour ${verse.reference} :`); if (text?.trim()) { saveStudyNote(verse, text); window.alert('Note enregistrée.'); } }}><Pencil size={15}/> Note</button>
+          <button type="button" className="button button-secondary" disabled={!selectedVerseId} onClick={() => { if (selectedVerseId) toggleFavorite(selectedVerseId); }}><Bookmark size={14} /> {selectedVerseId && hasFavorite(selectedVerseId) ? 'Retirer favori' : 'Favori'}</button>
+          <button type="button" className="button button-secondary" disabled={!selectedVerseId} onClick={() => { const verse = VERSES.find(v => v.id === selectedVerseId); if (verse) void navigator.clipboard?.writeText(`« ${verse.text} » — ${verse.reference} (${verse.translation})`); }}><Copy size={14}/> Copier</button>
+          <div className="reader-font-controls"><button type="button" aria-label="Réduire le texte" onClick={() => setReaderFontSize(v => Math.max(14, v - 1))}>A−</button><button type="button" aria-label="Agrandir le texte" onClick={() => setReaderFontSize(v => Math.min(24, v + 1))}>A+</button></div>
+          {(['gold', 'blue', 'green', 'rose'] as HighlightColor[]).map(color => <button key={color} type="button" className={`highlight-choice highlight-choice-${color}`} disabled={!selectedVerseId} aria-label={`Surligner en ${color}`} title={`Surligner en ${color}`} onClick={() => { if (!selectedVerseId) return; setHighlights(setVerseHighlight(selectedVerseId, color)); }} />)}
+          <button type="button" className="button button-secondary" disabled={!selectedVerseId || !highlights[selectedVerseId]} onClick={() => { if (!selectedVerseId) return; setHighlights(setVerseHighlight(selectedVerseId, null)); }}><Highlighter size={15}/> Retirer</button>
+          <button type="button" className="button button-secondary" onClick={() => { const key = `${bookId}:${chapterNumber}`; const next = markChapterRead(bookId, chapterNumber, !completedChapters.includes(key)); setCompletedChapters(next); }}>{completedChapters.includes(`${bookId}:${chapterNumber}`) ? 'Chapitre lu ✓' : 'Marquer comme lu'}</button>
+        </div>
+      </div>
+      {selectedChapter.length ? <div className="bible-verses" style={{ fontSize: `${readerFontSize}px` }}>{selectedChapter.map((verse) => <button type="button" style={{ fontSize: `${readerFontSize}px` }} className={`bible-verse${selectedVerseId === verse.id ? ' is-selected' : ''}${highlights[verse.id] ? ` highlight-${highlights[verse.id]}` : ''}`} key={verse.id} onClick={() => setSelectedVerseId(verse.id)} aria-pressed={selectedVerseId === verse.id}><sup>{verse.reference.split(':').at(-1)}</sup>{verse.text}{readStudyData().notes.some(n => n.verseId === verse.id) && <span className="verse-note-indicator" title="Note associée">✎</span>}</button>)}</div> : <div className="bible-import-notice"><BookOpen size={23} /><h3>Chapitre introuvable</h3><p>Ce chapitre n’a pas été trouvé dans le corpus Louis Segond 1910 intégré.</p></div>}
       <div className="bible-chapter-navigation"><button type="button" className="button button-secondary" disabled={chapterNumber <= 1} onClick={() => setChapterNumber((value) => value - 1)}>Chapitre précédent</button><span>{chapterNumber} / {selectedMeta.chapters}</span><button type="button" className="button button-secondary" disabled={chapterNumber >= selectedMeta.chapters} onClick={() => setChapterNumber((value) => value + 1)}>Chapitre suivant</button></div>
     </div>
   </div>;
@@ -296,8 +336,27 @@ export function PlansPage() {
   return <ModulePage icon={CalendarDays} eyebrow="ACCOMPAGNEMENT" title="Plans de lecture" description="Les parcours et leur suivi quotidien ne sont pas encore activés. Aucun plan fictif n’est affiché." />;
 }
 export function NotesPage() {
-  return <ModulePage icon={Layers3} eyebrow="VOTRE ESPACE" title="Notes" description="La prise de notes et l’association aux passages seront ajoutées dans une prochaine étape." />;
+  const [notes, setNotes] = useState<StudyNote[]>(() => readStudyData().notes);
+  const [query, setQuery] = useState('');
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const filtered = notes.filter(note => `${note.reference} ${note.text}`.toLocaleLowerCase('fr').includes(query.toLocaleLowerCase('fr')));
+  return <div className="page-content"><PageHeading eyebrow="VOTRE ESPACE" title="Notes bibliques" description="Retrouvez vos réflexions et annotations associées aux versets." />
+    <label className="search-field"><Search size={18}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Rechercher dans mes notes…" /></label>
+    {filtered.length ? <div className="study-note-list">{filtered.map(note => <article className="study-note-card" key={note.id}><div className="study-note-meta"><strong>{note.reference}</strong><time>{new Date(note.updatedAt).toLocaleDateString('fr-FR')}</time></div>{editing === note.id ? <><textarea value={draft} onChange={e => setDraft(e.target.value)} rows={4}/><div className="study-note-actions"><button className="button button-primary" onClick={() => { if (draft.trim()) setNotes(updateStudyNote(note.id, draft)); setEditing(null); }}>Enregistrer</button><button className="button button-secondary" onClick={() => setEditing(null)}>Annuler</button></div></> : <><p>{note.text}</p><div className="study-note-actions"><button className="text-link" onClick={() => { setEditing(note.id); setDraft(note.text); }}><Pencil size={14}/> Modifier</button><button className="text-link danger-link" onClick={() => setNotes(deleteStudyNote(note.id))}><Trash2 size={14}/> Supprimer</button></div></>}</article>)}</div> : <div className="empty-state large-empty"><span className="empty-icon"><NotebookPen size={22}/></span><h3>Aucune note pour le moment</h3><p>Dans le lecteur, sélectionnez un verset puis choisissez « Note » pour y associer votre réflexion.</p><Link to="/read" className="button button-primary"><BookOpen size={16}/> Ouvrir le lecteur</Link></div>}
+  </div>;
 }
+export function StatsPage() {
+  const stats = getStudyStats();
+  const { dailyGoalMinutes } = usePreferences();
+  const percent = Math.min(100, Math.round((stats.todayMinutes / dailyGoalMinutes) * 100));
+  return <div className="page-content"><PageHeading eyebrow="VOTRE PARCOURS" title="Progression" description="Suivez votre régularité et votre activité de lecture biblique." />
+    <div className="stats-overview"><article><span>Lecture aujourd’hui</span><strong>{stats.todayMinutes} min</strong><small>Objectif : {dailyGoalMinutes} min</small><div className="progress-track"><span style={{width: `${percent}%`}}/></div></article><article><span>Temps cumulé</span><strong>{stats.totalMinutes} min</strong><small>Depuis cet appareil</small></article><article><span>Série actuelle</span><strong>{stats.streak} jour{stats.streak > 1 ? 's' : ''}</strong><small>Jours consécutifs avec lecture</small></article><article><span>Chapitres terminés</span><strong>{stats.chaptersRead}</strong><small>Marqués comme lus</small></article></div>
+    <section className="settings-card weekly-stats"><div className="settings-heading"><span className="settings-icon"><BarChart3 size={18}/></span><div><h2>Cette semaine</h2><p>Minutes de lecture enregistrées sur cet appareil.</p></div></div><div className="week-bars">{stats.week.map(day => <div key={day.label}><div className="week-bar-track"><span style={{height: `${Math.max(3, Math.min(100, day.minutes * 4))}%`}}/></div><strong>{day.minutes}</strong><small>{day.label}</small></div>)}</div></section>
+    <div className="stats-secondary"><article><strong>{stats.notes}</strong><span>Notes personnelles</span><Link to="/notes">Voir mes notes <ArrowRight size={14}/></Link></article><article><strong>{stats.highlights}</strong><span>Versets surlignés</span><Link to="/read">Continuer l’étude <ArrowRight size={14}/></Link></article></div>
+  </div>;
+}
+
 export function FriendsPage() {
   return <ModulePage icon={Users} eyebrow="COMMUNAUTÉ" title="Amis" description="Les invitations et le partage d’activité ne sont pas encore disponibles. Aucun profil fictif n’est présenté." />;
 }
