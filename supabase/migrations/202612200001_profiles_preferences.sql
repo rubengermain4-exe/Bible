@@ -23,12 +23,16 @@ alter table public.user_preferences enable row level security;
 
 revoke all on table public.profiles from anon, authenticated;
 revoke all on table public.user_preferences from anon, authenticated;
-grant select, update on table public.profiles to authenticated;
+grant select, insert, update on table public.profiles to authenticated;
 grant select, insert, update, delete on table public.user_preferences to authenticated;
 
 drop policy if exists "profiles_select_own" on public.profiles;
 create policy "profiles_select_own" on public.profiles
   for select to authenticated using ((select auth.uid()) = id);
+
+drop policy if exists "profiles_insert_own" on public.profiles;
+create policy "profiles_insert_own" on public.profiles
+  for insert to authenticated with check ((select auth.uid()) = id);
 
 drop policy if exists "profiles_update_own" on public.profiles;
 create policy "profiles_update_own" on public.profiles
@@ -74,6 +78,14 @@ drop trigger if exists clover_create_profile_after_signup on auth.users;
 create trigger clover_create_profile_after_signup
 after insert on auth.users
 for each row execute procedure public.create_clover_profile_for_new_user();
+
+-- Backfill profiles for users created before this migration was applied.
+insert into public.profiles (id, display_name)
+select
+  u.id,
+  coalesce(nullif(u.raw_user_meta_data ->> 'display_name', ''), '')
+from auth.users u
+on conflict (id) do nothing;
 
 create or replace function public.set_clover_updated_at()
 returns trigger

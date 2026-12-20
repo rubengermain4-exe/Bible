@@ -36,10 +36,10 @@ export function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
   const { theme, setTheme } = usePreferences();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   useEffect(() => setMenuOpen(false), [location.pathname]);
 
-  const displayName = user?.user_metadata?.display_name || user?.email || 'Mode invité';
+  const displayName = profile?.display_name || user?.user_metadata?.display_name || user?.email || 'Mode invité';
   const initials = user ? (String(displayName).trim()[0]?.toLocaleUpperCase('fr') ?? 'B') : 'B';
   const sidebar = (
     <>

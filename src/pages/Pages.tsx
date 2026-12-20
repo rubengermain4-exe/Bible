@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -58,8 +58,8 @@ export function DashboardPage() {
   const verse = getVerseOfDay();
   const { ids } = useFavorites();
   const { dailyGoalMinutes } = usePreferences();
-  const { user } = useAuth();
-  const name = user?.user_metadata?.display_name;
+  const { user, profile } = useAuth();
+  const name = profile?.display_name || user?.user_metadata?.display_name;
   const favorites = ids.map((id) => VERSES.find((item) => item.id === id)).filter((item): item is Verse => Boolean(item)).slice(0, 2);
   const date = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 
@@ -195,38 +195,53 @@ export function SettingsPage() {
 }
 
 export function ProfilePage() {
-  const { user, signOut } = useAuth();
-  const [displayName, setDisplayName] = useState(() => String(user?.user_metadata?.display_name ?? ''));
+  const { user, profile, profileLoading, updateProfile, signOut } = useAuth();
+  const [displayName, setDisplayName] = useState('');
   const [status, setStatus] = useState('');
   const [saving, setSaving] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
-  if (!user) return <div className="page-content"><PageHeading eyebrow="VOTRE ESPACE" title="Profil" description="Un profil personnel, lorsque vous déciderez de créer un compte." /><div className="module-placeholder profile-guest"><span className="module-icon"><UserRound size={23} /></span><h2>Vous découvrez Bible en mode invité</h2><p>Aucune session n’est active. Vous pouvez explorer l’application sans créer de compte.</p><Link to="/auth" className="button button-primary">Se connecter ou s’inscrire <ArrowRight size={16} /></Link></div></div>;
+  useEffect(() => {
+    if (profile) setDisplayName(profile.display_name ?? '');
+    else if (user) setDisplayName(String(user.user_metadata?.display_name ?? ''));
+  }, [profile?.display_name, user?.id]);
 
-  const userId = user.id;
+  if (!user) return <div className="page-content"><PageHeading eyebrow="VOTRE ESPACE" title="Profil" description="Un profil personnel, lorsque vous déciderez de créer un compte." /><div className="module-placeholder profile-guest"><span className="module-icon"><UserRound size={23} /></span><h2>Vous découvrez Bible en mode invité</h2><p>Aucune session n’est active. Vous pouvez explorer l’application sans créer de compte.</p><Link to="/auth" className="button button-primary">Se connecter ou s’inscrire <ArrowRight size={16} /></Link></div></div>;
 
   async function saveProfile(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setStatus('');
     const trimmed = displayName.trim();
-    if (trimmed.length < 2 || trimmed.length > 60) { setStatus('Le nom doit contenir entre 2 et 60 caractères.'); return; }
-    if (!supabase) { setStatus('Supabase n’est pas configuré.'); return; }
+    if (trimmed.length < 2 || trimmed.length > 60) {
+      setStatus('Le nom doit contenir entre 2 et 60 caractères.');
+      return;
+    }
     setSaving(true);
-    const { error } = await supabase.from('profiles').update({ display_name: trimmed, updated_at: new Date().toISOString() }).eq('id', userId).select('id').single();
-    setSaving(false);
-    setStatus(error ? 'Le profil n’a pas pu être enregistré. Vérifiez la migration et les politiques RLS.' : 'Votre profil a été mis à jour.');
+    try {
+      const result = await updateProfile(trimmed);
+      setStatus(result.error ? `Le profil n’a pas pu être enregistré : ${result.error}` : 'Votre profil a été mis à jour.');
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Une erreur inattendue est survenue.');
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleSignOut() {
     setSigningOut(true);
-    const result = await signOut();
-    setSigningOut(false);
-    setStatus(result.error ? 'La déconnexion a échoué. Réessayez.' : 'Vous êtes déconnecté.');
+    try {
+      const result = await signOut();
+      setStatus(result.error ? 'La déconnexion a échoué. Réessayez.' : 'Vous êtes déconnecté.');
+    } finally {
+      setSigningOut(false);
+    }
   }
 
+  const effectiveName = profile?.display_name || String(user.user_metadata?.display_name ?? '');
+
   return <div className="page-content"><PageHeading eyebrow="VOTRE ESPACE" title="Profil" description="Gérez les informations liées à votre compte." />
-    <section className="settings-card profile-card"><div className="profile-identity"><span className="avatar avatar-large">{displayName.trim()[0]?.toLocaleUpperCase('fr') || user.email?.[0]?.toLocaleUpperCase('fr') || 'B'}</span><div><span className="status-pill status-connected"><span /> Session active</span><p>{user.email}</p></div></div>
-      <form className="profile-form" onSubmit={(event) => void saveProfile(event)}><label htmlFor="displayName">Nom affiché</label><input id="displayName" value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={60} placeholder="Votre nom" /><button className="button button-primary" type="submit" disabled={saving}>{saving ? 'Enregistrement…' : 'Enregistrer le profil'}</button></form>
+    <section className="settings-card profile-card"><div className="profile-identity"><span className="avatar avatar-large">{(effectiveName.trim()[0] || user.email?.[0] || 'B').toLocaleUpperCase('fr')}</span><div><span className="status-pill status-connected"><span /> Session active</span><p>{user.email}</p>{profileLoading && <small className="profile-loading">Chargement du profil…</small>}</div></div>
+      <form className="profile-form" onSubmit={(event) => void saveProfile(event)}><label htmlFor="displayName">Nom affiché</label><input id="displayName" value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={60} minLength={2} required placeholder="Votre nom" /><button className="button button-primary" type="submit" disabled={saving || profileLoading}>{saving ? 'Enregistrement…' : 'Enregistrer le profil'}</button></form>
       {status && <p className="form-status" role="status">{status}</p>}
       <div className="profile-divider" /><button className="button button-danger" type="button" onClick={() => void handleSignOut()} disabled={signingOut}>{signingOut ? 'Déconnexion…' : 'Se déconnecter'}</button>
     </section>
