@@ -60,7 +60,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .app-shell { min-height: 100vh; }
 .sidebar { width: 254px; position: fixed; z-index: 20; inset: 0 auto 0 0; display: flex; flex-direction: column; padding: 27px 18px 17px; background: var(--sidebar); border-right: 1px solid var(--line); }
 .brand-lockup { display: flex; align-items: center; gap: 10px; height: 37px; padding-left: 12px; }
-.clover-mark { width: 31px; height: 31px; fill: var(--gold); }
+.clover-mark { width: 31px; height: 31px; display: block; object-fit: contain; border-radius: 7px; flex: 0 0 auto; }
 .brand-name { font-family: Georgia, "Times New Roman", serif; font-size: 24px; font-weight: 600; letter-spacing: -.8px; }
 .brand-period { color: var(--gold); }
 .collection-label { margin: 33px 12px 12px; color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: 1.6px; }

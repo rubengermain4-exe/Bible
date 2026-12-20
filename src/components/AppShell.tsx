@@ -22,13 +22,12 @@ const navigation = [
 
 function CloverMark() {
   return (
-    <svg className="clover-mark" viewBox="0 0 36 36" role="img" aria-label="Clover">
-      <path d="M18 17.5C11 18 8.7 12.3 11.8 9.2c2.7-2.8 6.7-.9 6.2 8.3Z" />
-      <path d="M18.5 18C18 11 23.7 8.7 26.8 11.8c2.8 2.7.9 6.7-8.3 6.2Z" />
-      <path d="M18 18.5c7-.5 9.3 5.2 6.2 8.3-2.7 2.8-6.7.9-6.2-8.3Z" />
-      <path d="M17.5 18c.5 7-5.2 9.3-8.3 6.2-2.8-2.7-.9-6.7 8.3-6.2Z" />
-      <circle cx="18" cy="18" r="2.1" />
-    </svg>
+    <img
+      className="clover-mark"
+      src="/logo.png"
+      alt="Bible by Clover"
+      draggable={false}
+    />
   );
 }
 
