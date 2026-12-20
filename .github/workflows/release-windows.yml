@@ -1,13 +1,17 @@
-name: Build Windows installer and GitHub Release
+name: Build Windows installer and update Latest Release
 
 on:
-  workflow_dispatch:
   push:
-    tags:
-      - 'v*'
+    branches:
+      - main
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: windows-release-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-windows:
@@ -45,9 +49,18 @@ jobs:
           path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
           if-no-files-found: error
 
-      - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Create or update rolling GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          tag_name: latest
+          target_commitish: main
+          name: Bible by Clover — Latest
+          body: |
+            Version Windows la plus récente de Bible by Clover.
+
+            Cette Release est automatiquement mise à jour à chaque push sur la branche main.
+            Pour obtenir la dernière version, téléchargez l'installateur Windows ci-dessous.
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
           files: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
