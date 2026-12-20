@@ -1,0 +1,234 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import {
+  ArrowRight, BookOpen, Bookmark, CalendarDays, Check, Copy,
+  ChevronRight, CircleHelp, Clock3, Flame, Heart, Layers3, LockKeyhole,
+  Moon, Search, ShieldCheck, Sparkles, Sun, Trophy, UserRound, Users,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import { useFavorites } from '../contexts/FavoritesContext';
+import { usePreferences } from '../contexts/PreferencesContext';
+import { getVerseOfDay, searchVerses, VERSES } from '../data/verses';
+import { supabase } from '../lib/supabase';
+import type { Verse } from '../data/verses';
+
+function PageHeading({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) {
+  return <div className="page-heading"><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div>;
+}
+
+function SectionTitle({ title, action }: { title: string; action?: React.ReactNode }) {
+  return <div className="section-title-row"><h2>{title}</h2>{action}</div>;
+}
+
+function VerseCard({ verse, compact = false }: { verse: Verse; compact?: boolean }) {
+  const { has, toggle } = useFavorites();
+  const [copied, setCopied] = useState(false);
+  const favorite = has(verse.id);
+  async function copyVerse() {
+    try {
+      await navigator.clipboard.writeText(`« ${verse.text} » — ${verse.reference} (${verse.translation})`);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
+  }
+  return (
+    <motion.article className={`verse-card${compact ? ' verse-card-compact' : ''}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
+      <div className="verse-mark" aria-hidden="true">“</div>
+      <div className="verse-copy">
+        <p className="verse-reference">{verse.reference}<span> · </span>{verse.translation}</p>
+        <blockquote>{verse.text}</blockquote>
+      </div>
+      <div className="verse-actions">
+        <button className={`icon-button verse-action${favorite ? ' is-favorite' : ''}`} onClick={() => toggle(verse.id)} aria-label={favorite ? `Retirer ${verse.reference} des favoris` : `Ajouter ${verse.reference} aux favoris`} title={favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}>
+          <Heart size={17} fill={favorite ? 'currentColor' : 'none'} />
+        </button>
+        <button className="icon-button verse-action" onClick={() => void copyVerse()} aria-label={`Copier ${verse.reference}`} title={copied ? 'Copié' : 'Copier'}>
+          {copied ? <Check size={17} /> : <Copy size={17} />}
+        </button>
+      </div>
+    </motion.article>
+  );
+}
+
+export function DashboardPage() {
+  const verse = getVerseOfDay();
+  const { ids } = useFavorites();
+  const { dailyGoalMinutes } = usePreferences();
+  const { user } = useAuth();
+  const name = user?.user_metadata?.display_name;
+  const favorites = ids.map((id) => VERSES.find((item) => item.id === id)).filter((item): item is Verse => Boolean(item)).slice(0, 2);
+  const date = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+
+  return (
+    <motion.div className="dashboard-page" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
+      <div className="welcome-row">
+        <div><div className="eyebrow">{date}</div><h1>{name ? `Bonjour, ${String(name).split(' ')[0]}.` : 'Bienvenue dans votre espace.'}</h1><p>Un instant pour la Parole, à votre rythme.</p></div>
+        <Link to="/read" className="button button-primary"><BookOpen size={17} /> Ouvrir la lecture <ArrowRight size={16} /></Link>
+      </div>
+
+      <section className="daily-verse-section" aria-labelledby="verse-of-day-heading">
+        <div className="verse-section-head"><span className="eyebrow"><Sparkles size={13} /> POUR AUJOURD’HUI</span><span className="verse-source-note">Extrait biblique · Louis Segond 1910</span></div>
+        <h2 id="verse-of-day-heading" className="sr-only">Verset du jour</h2>
+        <VerseCard verse={verse} />
+      </section>
+
+      <section className="dashboard-section" aria-labelledby="progress-heading">
+        <SectionTitle title="Votre rythme" action={<Link className="text-link" to="/settings">Définir mon objectif <ArrowRight size={14} /></Link>} />
+        <div className="rhythm-grid">
+          <article className="rhythm-card rhythm-progress">
+            <div className="rhythm-icon"><Clock3 size={17} /></div><div className="eyebrow">PROGRESSION DU JOUR</div>
+            <div className="rhythm-primary">— <span>min</span></div><p>Aucune session enregistrée</p>
+            <div className="progress-track" role="progressbar" aria-label="Progression de lecture quotidienne" aria-valuemin={0} aria-valuemax={dailyGoalMinutes} aria-valuenow={0}><span style={{ width: '0%' }} /></div>
+            <div className="progress-caption"><span>En attente du lecteur</span><span>Objectif : {dailyGoalMinutes} min</span></div>
+          </article>
+          <article className="rhythm-card rhythm-streak">
+            <div className="rhythm-icon"><Flame size={17} /></div><div className="eyebrow">SÉRIE DE LECTURE</div>
+            <div className="rhythm-primary">— <span>jour</span></div><p>Pas encore de série enregistrée</p>
+            <div className="quiet-note"><CircleHelp size={14} /> Calculée lorsque le lecteur sera disponible</div>
+          </article>
+          <Link to="/settings" className="rhythm-card rhythm-goal">
+            <div className="rhythm-icon"><CalendarDays size={17} /></div><div className="eyebrow">MON OBJECTIF</div>
+            <div className="rhythm-primary">{dailyGoalMinutes} <span>min / jour</span></div><p>Un objectif personnel, modifiable à tout moment</p>
+            <span className="text-link">Ajuster <ArrowRight size={14} /></span>
+          </Link>
+        </div>
+      </section>
+
+      <div className="dashboard-lower-grid">
+        <section className="dashboard-section lower-panel" aria-labelledby="resume-heading">
+          <SectionTitle title="Reprendre ma lecture" />
+          <div className="empty-state compact-empty">
+            <span className="empty-icon"><BookOpen size={20} /></span>
+            <div><h3 id="resume-heading">Votre lecture commencera ici.</h3><p>Aucun passage n’a encore été enregistré. Le lecteur biblique arrive dans une prochaine étape.</p></div>
+            <Link to="/read" className="text-link">Découvrir <ArrowRight size={14} /></Link>
+          </div>
+        </section>
+        <section className="dashboard-section lower-panel" aria-labelledby="plans-heading">
+          <SectionTitle title="Plans de lecture" action={<Link className="text-link" to="/plans">Explorer <ArrowRight size={14} /></Link>} />
+          <div className="empty-state compact-empty">
+            <span className="empty-icon"><CalendarDays size={20} /></span>
+            <div><h3>Aucun plan en cours</h3><p>Les plans guidés seront proposés dans une prochaine étape.</p></div>
+          </div>
+        </section>
+      </div>
+
+      <div className="dashboard-lower-grid bottom-grid">
+        <section className="dashboard-section lower-panel" aria-labelledby="recent-favorites-heading">
+          <SectionTitle title="Favoris récents" action={<Link className="text-link" to="/favorites">Tout voir <ArrowRight size={14} /></Link>} />
+          {favorites.length ? <div className="favorite-preview-list">{favorites.map((item) => <Link className="favorite-preview" key={item.id} to="/favorites"><Bookmark size={16} /><div><strong>{item.reference}</strong><span>{item.text}</span></div><ChevronRight size={16} /></Link>)}</div> : <div className="empty-state compact-empty">
+            <span className="empty-icon"><Bookmark size={20} /></span><div><h3>Vos versets conservés apparaîtront ici</h3><p>Ajoutez un extrait à vos favoris avec l’icône cœur.</p></div>
+          </div>}
+        </section>
+        <section className="dashboard-section lower-panel community-panel" aria-labelledby="friends-heading">
+          <SectionTitle title="Avec vos amis" action={<Link className="text-link" to="/leaderboard">Voir plus <ArrowRight size={14} /></Link>} />
+          <div className="community-preview"><div className="community-icon"><Users size={20} /></div><div><h3>Un espace à construire ensemble</h3><p>Aucun classement n’est affiché : la communauté n’est pas encore connectée à des données réelles.</p><Link to="/friends" className="text-link">Découvrir l’espace amis <ArrowRight size={14} /></Link></div></div>
+        </section>
+      </div>
+    </motion.div>
+  );
+}
+
+export function SearchPage() {
+  const [query, setQuery] = useState('');
+  const results = useMemo(() => searchVerses(query), [query]);
+  return <div className="page-content">
+    <PageHeading eyebrow="EXPLORER" title="Recherche" description="Retrouvez un passage parmi les extraits bibliques disponibles." />
+    <label className="search-field"><Search size={19} /><span className="sr-only">Rechercher parmi les extraits disponibles</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Un mot, une référence…" autoComplete="off" /></label>
+    <div className="search-footnote">Recherche dans {VERSES.length} extraits Louis Segond 1910 inclus dans cette étape — pas dans la Bible complète.</div>
+    {query.trim() ? <div className="search-results"><div className="results-label">{results.length} résultat{results.length > 1 ? 's' : ''}</div>{results.length ? results.map((verse) => <VerseCard key={verse.id} verse={verse} compact />) : <div className="empty-state"><Search size={22} /><h3>Aucun extrait correspondant</h3><p>Essayez une référence ou un autre terme.</p></div>}</div> : <div className="search-hint"><span className="empty-icon"><BookOpen size={20} /></span><p>Par exemple : « paix », « Psaume 23 » ou « espérance ».</p></div>}
+  </div>;
+}
+
+export function FavoritesPage() {
+  const { ids } = useFavorites();
+  const saved = ids.map((id) => VERSES.find((verse) => verse.id === id)).filter((verse): verse is Verse => Boolean(verse));
+  return <div className="page-content">
+    <PageHeading eyebrow="VOTRE BIBLIOTHÈQUE" title="Favoris" description="Les versets que vous souhaitez garder à portée de main." />
+    <div className="local-notice"><LockKeyhole size={15} /> En mode invité, vos favoris restent enregistrés sur cet appareil.</div>
+    {saved.length ? <div className="verse-list">{saved.map((verse) => <VerseCard key={verse.id} verse={verse} compact />)}</div> : <div className="empty-state large-empty"><span className="empty-icon"><Heart size={22} /></span><h3>Votre sélection commence ici</h3><p>Ajoutez un extrait avec l’icône cœur, depuis le verset du jour ou la recherche.</p><Link to="/search" className="button button-secondary"><Search size={16} /> Explorer les extraits</Link></div>}
+  </div>;
+}
+
+export function ReadPage() {
+  return <ModulePage icon={BookOpen} eyebrow="LECTURE" title="Lire la Bible" description="Le lecteur de passages complets est prévu pour une prochaine étape du projet." />;
+}
+export function PlansPage() {
+  return <ModulePage icon={CalendarDays} eyebrow="ACCOMPAGNEMENT" title="Plans de lecture" description="Les parcours et leur suivi quotidien ne sont pas encore activés. Aucun plan fictif n’est affiché." />;
+}
+export function NotesPage() {
+  return <ModulePage icon={Layers3} eyebrow="VOTRE ESPACE" title="Notes" description="La prise de notes et l’association aux passages seront ajoutées dans une prochaine étape." />;
+}
+export function FriendsPage() {
+  return <ModulePage icon={Users} eyebrow="COMMUNAUTÉ" title="Amis" description="Les invitations et le partage d’activité ne sont pas encore disponibles. Aucun profil fictif n’est présenté." />;
+}
+export function LeaderboardPage() {
+  return <ModulePage icon={Trophy} eyebrow="COMMUNAUTÉ" title="Classement" description="Le classement réel nécessite le module communautaire, qui n’est pas dans cette première étape." />;
+}
+
+function ModulePage({ icon: Icon, eyebrow, title, description }: { icon: LucideIcon; eyebrow: string; title: string; description: string }) {
+  return <div className="page-content"><PageHeading eyebrow={eyebrow} title={title} description={description} /><div className="module-placeholder"><span className="module-icon"><Icon size={23} /></span><span className="status-pill"><span /> À venir</span><h2>Cette section est en préparation</h2><p>{description}</p><Link to="/" className="text-link">Retour à l’accueil <ArrowRight size={15} /></Link></div></div>;
+}
+
+export function SettingsPage() {
+  const { theme, setTheme, dailyGoalMinutes, setDailyGoalMinutes, syncError } = usePreferences();
+  const { user } = useAuth();
+  return <div className="page-content">
+    <PageHeading eyebrow="VOTRE ESPACE" title="Paramètres" description="Ajustez l’apparence et le rythme de votre espace de lecture." />
+    <section className="settings-card"><div className="settings-heading"><span className="settings-icon"><Sun size={18} /></span><div><h2>Apparence</h2><p>Choisissez votre ambiance de lecture.</p></div></div>
+      <div className="theme-choices" role="group" aria-label="Thème de l’application">
+        <button type="button" className={`theme-choice${theme === 'light' ? ' selected' : ''}`} onClick={() => setTheme('light')} aria-pressed={theme === 'light'}><Sun size={18} /><span><strong>Clair</strong><small>Ivoire et encre</small></span>{theme === 'light' && <Check size={17} />}</button>
+        <button type="button" className={`theme-choice${theme === 'dark' ? ' selected' : ''}`} onClick={() => setTheme('dark')} aria-pressed={theme === 'dark'}><Moon size={18} /><span><strong>Sombre</strong><small>Bleu nuit et or</small></span>{theme === 'dark' && <Check size={17} />}</button>
+      </div>
+      <p className="settings-footnote"><LockKeyhole size={14} /> Préférence enregistrée{user ? ' sur votre profil et sur cet appareil' : ' sur cet appareil'}.</p>
+    </section>
+    <section className="settings-card"><div className="settings-heading"><span className="settings-icon"><CalendarDays size={18} /></span><div><h2>Objectif quotidien</h2><p>Définissez le temps que vous souhaitez consacrer à la lecture.</p></div></div>
+      <div className="goal-options" role="group" aria-label="Objectif quotidien en minutes">{[5, 10, 15, 20, 30].map((goal) => <button type="button" key={goal} className={`goal-option${goal === dailyGoalMinutes ? ' selected' : ''}`} aria-pressed={goal === dailyGoalMinutes} onClick={() => setDailyGoalMinutes(goal)}>{goal}<span> min</span></button>)}</div>
+      <p className="settings-footnote"><Clock3 size={14} /> La progression sera calculée lorsque le lecteur sera disponible.</p>
+      {syncError && <p className="inline-error" role="status">{syncError}</p>}
+    </section>
+    <section className="settings-card account-settings"><div className="settings-heading"><span className="settings-icon"><ShieldCheck size={18} /></span><div><h2>Compte et confidentialité</h2><p>{user ? 'Votre session Supabase est active.' : 'Vous utilisez l’application sans compte.'}</p></div></div><Link to={user ? '/profile' : '/auth'} className="button button-secondary">{user ? 'Gérer mon profil' : 'Connexion et compte'} <ArrowRight size={15} /></Link></section>
+  </div>;
+}
+
+export function ProfilePage() {
+  const { user, signOut } = useAuth();
+  const [displayName, setDisplayName] = useState(() => String(user?.user_metadata?.display_name ?? ''));
+  const [status, setStatus] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  if (!user) return <div className="page-content"><PageHeading eyebrow="VOTRE ESPACE" title="Profil" description="Un profil personnel, lorsque vous déciderez de créer un compte." /><div className="module-placeholder profile-guest"><span className="module-icon"><UserRound size={23} /></span><h2>Vous découvrez Bible en mode invité</h2><p>Aucune session n’est active. Vous pouvez explorer l’application sans créer de compte.</p><Link to="/auth" className="button button-primary">Se connecter ou s’inscrire <ArrowRight size={16} /></Link></div></div>;
+
+  const userId = user.id;
+
+  async function saveProfile(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setStatus('');
+    const trimmed = displayName.trim();
+    if (trimmed.length < 2 || trimmed.length > 60) { setStatus('Le nom doit contenir entre 2 et 60 caractères.'); return; }
+    if (!supabase) { setStatus('Supabase n’est pas configuré.'); return; }
+    setSaving(true);
+    const { error } = await supabase.from('profiles').update({ display_name: trimmed, updated_at: new Date().toISOString() }).eq('id', userId).select('id').single();
+    setSaving(false);
+    setStatus(error ? 'Le profil n’a pas pu être enregistré. Vérifiez la migration et les politiques RLS.' : 'Votre profil a été mis à jour.');
+  }
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    const result = await signOut();
+    setSigningOut(false);
+    setStatus(result.error ? 'La déconnexion a échoué. Réessayez.' : 'Vous êtes déconnecté.');
+  }
+
+  return <div className="page-content"><PageHeading eyebrow="VOTRE ESPACE" title="Profil" description="Gérez les informations liées à votre compte." />
+    <section className="settings-card profile-card"><div className="profile-identity"><span className="avatar avatar-large">{displayName.trim()[0]?.toLocaleUpperCase('fr') || user.email?.[0]?.toLocaleUpperCase('fr') || 'B'}</span><div><span className="status-pill status-connected"><span /> Session active</span><p>{user.email}</p></div></div>
+      <form className="profile-form" onSubmit={(event) => void saveProfile(event)}><label htmlFor="displayName">Nom affiché</label><input id="displayName" value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={60} placeholder="Votre nom" /><button className="button button-primary" type="submit" disabled={saving}>{saving ? 'Enregistrement…' : 'Enregistrer le profil'}</button></form>
+      {status && <p className="form-status" role="status">{status}</p>}
+      <div className="profile-divider" /><button className="button button-danger" type="button" onClick={() => void handleSignOut()} disabled={signingOut}>{signingOut ? 'Déconnexion…' : 'Se déconnecter'}</button>
+    </section>
+  </div>;
+}
