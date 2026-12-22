@@ -333,47 +333,6 @@ export function DashboardPage() {
           </div>
         </section>
 
-        <section className="dashboard-section lower-panel announcement-panel" aria-labelledby="announcement-heading">
-          <SectionTitle title="Annonce" />
-          <div className="announcement-updates">
-            <div className="announcement-heading-row">
-              <span className="announcement-icon"><Sparkles size={17} /></span>
-              <div>
-                <span className="eyebrow">À VENIR</span>
-                <h3 id="announcement-heading">Les prochaines mises à jour</h3>
-              </div>
-            </div>
-            <p>
-              Retrouvez ici les nouveautés de Bible by Clover : les améliorations,
-              les nouvelles fonctionnalités et les contenus qui seront ajoutés au fil du temps.
-            </p>
-            <div className="announcement-placeholder">
-              <span className="announcement-status-dot" />
-              <span>Les prochaines nouveautés seront annoncées ici.</span>
-            </div>
-          </div>
-
-          <div className="mother-dedication">
-            <div className="mother-portrait-wrap">
-              <img
-                className="mother-portrait"
-                src="/maman-dedicace.webp"
-                alt="Portrait de Avore Békalé Marie-clarisse"
-                loading="lazy"
-              />
-            </div>
-            <div className="mother-dedication-copy">
-              <span className="eyebrow">UN MOT DU CŒUR</span>
-              <h3>Dédicace 💌 à ma maman,</h3>
-              <h4>Avore Békalé Marie-clarisse</h4>
-              <p>
-                Mon être vivant préférer 💞, celle qui m'a sorti des ténèbres et de la solitude social.
-                Que le seigneur perdure avec toi, comme il l'a toujours fait.
-                Je t'aime Maman.
-              </p>
-            </div>
-          </div>
-        </section>
       </Reveal>
 
       <Reveal className="dashboard-lower-grid bottom-grid" delay={0.27} y={16}>
@@ -438,6 +397,58 @@ export function DashboardPage() {
                 Découvrir l’espace amis <ArrowRight size={14} />
               </Link>
             </div>
+          </div>
+        </section>
+      </Reveal>
+    </div>
+  );
+}
+
+export function AnnouncementPage() {
+  return (
+    <div className="page-content">
+      <PageHeading
+        eyebrow="INFORMATIONS"
+        title="Annonce"
+        description="Les nouveautés de Bible by Clover et un mot tout particulier."
+      />
+
+      <Reveal className="announcement-panel" delay={0.05} y={12}>
+        <section className="announcement-updates" aria-labelledby="announcement-heading">
+          <div className="announcement-heading-row">
+            <span className="announcement-icon"><Sparkles size={17} /></span>
+            <div>
+              <span className="eyebrow">À VENIR</span>
+              <h3 id="announcement-heading">Les prochaines mises à jour</h3>
+            </div>
+          </div>
+          <p>
+            Retrouvez ici les nouveautés de Bible by Clover : les améliorations,
+            les nouvelles fonctionnalités et les contenus qui seront ajoutés au fil du temps.
+          </p>
+          <div className="announcement-placeholder">
+            <span className="announcement-status-dot" />
+            <span>Les prochaines nouveautés seront annoncées ici.</span>
+          </div>
+        </section>
+
+        <section className="mother-dedication" aria-labelledby="mother-dedication-heading">
+          <div className="mother-portrait-wrap">
+            <img
+              className="mother-portrait"
+              src="/maman-dedicace.webp"
+              alt="Portrait de Avore Békalé Marie-clarisse"
+            />
+          </div>
+          <div className="mother-dedication-copy">
+            <span className="eyebrow">UN MOT DU CŒUR</span>
+            <h3 id="mother-dedication-heading">Dédicace 💌 à ma maman,</h3>
+            <h4>Avore Békalé Marie-clarisse</h4>
+            <p>
+              Mon être vivant préférer 💞, celle qui m'a sorti des ténèbres et de la solitude social.
+              Que le seigneur perdure avec toi, comme il l'a toujours fait.
+              Je t'aime Maman.
+            </p>
           </div>
         </section>
       </Reveal>
